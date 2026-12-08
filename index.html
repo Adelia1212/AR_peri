@@ -756,9 +756,9 @@ if (!SR){
     else if (cmd === 'summon'){ const wasHidden = !activeFairies().length; summonAll(); if (wasHidden) speak('Haloooooo!', { pitch:1.7, rate:0.7 }); }
     else if (cmd === 'dismiss'){ const wasShown = activeFairies().length > 0; dismissFairy(); if (wasShown) speak('Dadah!'); }
     else if (cmd === 'clap') playClap();
-    else if (cmd === 'sleep'){ speak('Goodbye!', { lang:'en-US', pitch:1.6, rate:0.95 }); playSleep(); }
+    else if (cmd === 'sleep'){ speak('Goodbye!', { lang:'en-US', pitch:1.7, rate:0.95 }); playSleep(); }
     else if (cmd === 'wake') wakeUp();
-    else if (cmd === 'loveyou'){ speak('Love you toooo!', { lang:'en-US', pitch:1.6, rate:0.9 }); toast('💕'); }
+    else if (cmd === 'loveyou'){ speak('Love you toooo!', { lang:'en-US', pitch:1.7, rate:0.9 }); toast('💕'); }
     else if (cmd === 'stop'){ stopDance(); toast('Para peri diam 💤'); }
     else if (cmd === 'comehere') comeHere();
     else if (cmd === 'dance'){
