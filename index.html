@@ -81,7 +81,7 @@
 <div id="title">
   <h1>FAIRY AR</h1>
   <h2>🦋 Peri Kupu-Kupu Menari di Duniamu</h2>
-  <p class="tag">Peri kecil bersayap kupu-kupu muncul lewat kamera HP dan menari untukmu. Ga ada tombol — cukup ngomong: "peri", "joget", "diam", "come here", "masuk AR".</p>
+  <p class="tag">Banyak peri kecil bersayap kupu-kupu tersebar di sekitarmu lewat kamera HP. Cari mereka, terus ajak menari! Ga ada tombol — cukup ngomong: "joget", "diam", "come here".</p>
   <button id="start-btn" disabled>⏳ Memuat peri…</button>
   <div id="load-wrap">
     <div id="load-bar"><div id="load-fill"></div></div>
@@ -95,22 +95,23 @@
     <div id="listen-ind"><span id="listen-dot"></span>🎙️ Mendengarkan…</div>
   </div>
   <div id="voice-status"></div>
-  <div id="hint">Bilang: "hai peri" · "joget" · "i love you" · "come here" · "tepuk tangan" · "tidur" · "diam"</div>
+  <div id="hint">Bilang: "joget" · "i love you" · "come here" · "tepuk tangan" · "tidur" · "diam"</div>
   <div id="toast"></div>
 </div>
 
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from './GLTFLoader.js';
+import { clone as cloneSkinned } from './SkeletonUtils.js';
 
 // ---------- State ----------
+const FAIRY_COUNT = 5;
 const S = {
-  started:false, summoned:false, fairy:null, mixer:null, clips:{}, current:null, lastDance:'Hip_Hop_Dance_4',
+  started:false, fairies:[], lastDance:'Hip_Hop_Dance_4',
   arSupported:false, arSession:null, hitSource:null, hitSpace:null,
-  placed:false, reticle:null, camYaw:0.6, camPitch:0.32, camDist:2.2,
-  drag:null, voice:null, listening:false, popT:1, groundY:0, idlePhase:0,
-  approach:null, walkAction:null, idleAction:null,
-  searchMode:false, found:false,
+  placed:false, reticle:null, camYaw:0.6, camPitch:0.32, camDist:2.6,
+  drag:null, voice:null, listening:false,
+  searchMode:false, foundCount:0, hereSpoken:false,
 };
 const DANCES = [
   ['Superlove_Pop_Dance','💃 Superlove Pop'],
@@ -122,7 +123,6 @@ const DANCES = [
   ['Shake_It_Off_Dance','✨ Shake It Off'],
   ['FunnyDancing_02','😂 Funny'],
 ];
-// Dance -> music style (3 lagu, masing-masing cocok dengan gaya tariannya)
 const DANCE_STYLE = {
   'Superlove_Pop_Dance':'pop', 'Shake_It_Off_Dance':'pop', 'Joyful_Dance_with_Hand_Sway':'pop',
   'Hip_Hop_Dance_4':'hiphop', 'Boom_Dance':'hiphop', 'Breakdance_1990':'hiphop',
@@ -131,14 +131,12 @@ const DANCE_STYLE = {
 const STYLE_NAME = { pop:'🎵 Pop Ceria', hiphop:'🎵 Hip Hop', dreamy:'🎵 Dreamy' };
 
 // ---------- Music engine (WebAudio, 3 loop gaya) ----------
-// Nada (Hz). 0 = diam.
 const N = {
   C2:65.41, D2:73.42, E2:82.41, F2:87.31, G2:98.00, A2:110.00, B2:123.47,
   C3:130.81, D3:146.83, E3:164.81, F3:174.61, G3:196.00, A3:220.00, B3:246.94,
   C4:261.63, D4:293.66, E4:329.63, F4:349.23, G4:392.00, A4:440.00, B4:493.88,
   C5:523.25, D5:587.33, E5:659.25, F5:698.46, G5:783.99, A5:880.00,
 };
-// 16 langkah per loop. bass / lead / kick / snare / hat (1=main, 0=diam)
 const MUSIC_STYLES = {
   pop: { bpm:122, bass:[N.C3,0,0,N.C3, 0,0,N.A2,0, N.F2,0,0,N.F2, 0,0,N.G2,0],
     lead:[N.E4,0,N.G4,0, N.A4,0,N.G4,0, N.C5,0,N.A4,0, N.G4,0,N.E4,0],
@@ -166,7 +164,6 @@ const Music = {
     this.master = this.ctx.createGain();
     this.master.gain.value = 0.5;
     this.master.connect(this.ctx.destination);
-    // Noise buffer untuk snare/hat
     const len = this.ctx.sampleRate * 0.2;
     this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const d = this.noiseBuf.getChannelData(0);
@@ -245,13 +242,11 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1a0b2e);
 const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.05, 100);
 
-// Lights (soft magical)
 scene.add(new THREE.HemisphereLight(0xffe9ff, 0x2a1a4a, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(2, 4, 3); scene.add(sun);
 const pink = new THREE.PointLight(0xff9de2, 12, 8); pink.position.set(-1.5, 1.2, 1); scene.add(pink);
 const blue = new THREE.PointLight(0x8fd8ff, 10, 8); blue.position.set(1.5, 1.2, -1); scene.add(blue);
 
-// Ground disc for 3D-view mode (hidden in AR)
 const ground = new THREE.Mesh(
   new THREE.CircleGeometry(3, 48),
   new THREE.MeshStandardMaterial({ color:0x2c1650, roughness:1, metalness:0 })
@@ -264,13 +259,12 @@ const ring = new THREE.Mesh(
 );
 ring.rotation.x = -Math.PI/2; ring.position.y = 0.01; scene.add(ring);
 
-// Reticle for AR placement
 const reticle = new THREE.Mesh(
   new THREE.RingGeometry(0.12, 0.15, 32),
   new THREE.MeshBasicMaterial({ color:0x8fd8ff, transparent:true, opacity:0.9, side:THREE.DoubleSide })
 );
 reticle.rotation.x = -Math.PI/2; reticle.visible = false;
-scene.add(reticle); S.reticle = reticle;
+scene.add(reticle);
 
 // ---------- Loading ----------
 const startBtn = document.getElementById('start-btn');
@@ -283,14 +277,34 @@ function toast(msg, ms=2600){
   clearTimeout(toastTimer); toastTimer = setTimeout(()=>toastEl.style.display='none', ms);
 }
 
+function activeFairies(){ return S.fairies.filter(f=>f.summoned); }
+function makeFairy(idx, group, clips){
+  return { idx, group, mixer:new THREE.AnimationMixer(group), clips,
+    current:null, idleAction:null, walkAction:null, approach:null,
+    popT:1, groundY:0, found:false, summoned:false };
+}
+function arrangeFairiesCircle(){
+  // Mode 3D-view: 5 peri melingkar di tengah, semua keliatan
+  S.fairies.forEach((f,i)=>{
+    const ang = (i / S.fairies.length) * Math.PI * 2;
+    f.group.position.set(Math.sin(ang)*0.9, 0, Math.cos(ang)*0.9);
+    f.groundY = 0;
+    f.group.visible = true;
+    f.summoned = true;
+  });
+}
+
 const loader = new GLTFLoader();
 loader.load('./fairy-rigged.glb', (gltf)=>{
-  const fairy = gltf.scene;
-  fairy.traverse(o=>{ if(o.isMesh){ o.castShadow = true; } });
-  scene.add(fairy);
-  S.fairy = fairy;
-  S.mixer = new THREE.AnimationMixer(fairy);
-  for (const clip of gltf.animations) S.clips[clip.name] = clip;
+  const clips = {};
+  for (const clip of gltf.animations) clips[clip.name] = clip;
+  for (let i=0;i<FAIRY_COUNT;i++){
+    const group = cloneSkinned(gltf.scene);
+    group.traverse(o=>{ if(o.isMesh){ o.castShadow = true; } });
+    scene.add(group);
+    S.fairies.push(makeFairy(i, group, clips));
+  }
+  arrangeFairiesCircle();
   loadFill.style.width = '100%';
   loadText.textContent = 'Peri siap! ✨';
   startBtn.disabled = false;
@@ -300,116 +314,126 @@ loader.load('./fairy-rigged.glb', (gltf)=>{
     const p = Math.round(ev.loaded/ev.total*100);
     loadFill.style.width = p + '%';
     loadText.textContent = 'Mengunduh peri… ' + p + '%';
+  } else if (ev.loaded > 0){
+    loadText.textContent = 'Mengunduh peri… ' + (ev.loaded/1048576).toFixed(1) + ' MB';
   }
 }, (err)=>{
   loadText.textContent = 'Gagal memuat peri. Periksa koneksi lalu muat ulang.';
   console.error(err);
 });
 
-function playDance(name){
-  if (!S.mixer || !S.clips[name]) return;
-  // Suruh dia joget (otomatis muncul kalau masih sembunyi)
-  if (S.started && !S.summoned) summonFairy();
-  // Berhenti jalan (come here) kalau dia lagi mendekat
-  S.approach = null;
-  if (S.walkAction){ S.walkAction.stop(); S.walkAction = null; }
-  stopIdle();
-  const next = S.mixer.clipAction(S.clips[name]);
-  if (S.current && S.current !== next) S.current.fadeOut(0.3);
+// ---------- Aksi peri (berlaku ke semua peri yang udah ketemu) ----------
+function playDanceFor(f, name){
+  if (!f.mixer || !f.clips[name]) return;
+  f.approach = null;
+  if (f.walkAction){ f.walkAction.stop(); f.walkAction = null; }
+  stopIdleFor(f);
+  const next = f.mixer.clipAction(f.clips[name]);
+  if (f.current && f.current !== next) f.current.fadeOut(0.3);
   next.reset().setLoop(THREE.LoopRepeat).fadeIn(0.3).play();
-  S.current = next;
+  f.current = next;
+}
+function playDance(name){
+  if (!activeFairies().length) summonAll();
+  activeFairies().forEach(f=>playDanceFor(f, name));
   S.lastDance = name;
-  // Musik Hip Hop mulai pas dia joget (kalau belum nyala)
   if (S.started && !Music.timer) Music.start('hiphop');
 }
 function stopDance(){
-  if (S.current){ S.current.fadeOut(0.3); S.current = null; }
+  activeFairies().forEach(f=>{ if (f.current){ f.current.fadeOut(0.3); f.current = null; } });
   Music.stop();
-  playIdle();
+  activeFairies().forEach(f=>playIdleFor(f));
 }
+function playIdleFor(f){
+  if (!f.mixer || !f.clips['Idle_4'] || !f.summoned) return;
+  if (f.current || f.walkAction) return;
+  if (f.idleAction) return;
+  f.idleAction = f.mixer.clipAction(f.clips['Idle_4']);
+  f.idleAction.reset().setLoop(THREE.LoopRepeat).fadeIn(0.3).play();
+}
+function stopIdleFor(f){
+  if (f.idleAction){ f.idleAction.fadeOut(0.3); f.idleAction = null; }
+}
+function playIdle(){ activeFairies().forEach(f=>playIdleFor(f)); }
+function stopIdle(){ S.fairies.forEach(f=>stopIdleFor(f)); }
 
-// ---------- Idle (berdiri natural pakai animasi Idle_4) ----------
-function playIdle(){
-  if (!S.mixer || !S.clips['Idle_4'] || !S.summoned) return;
-  if (S.current || S.walkAction) return; // lagi joget/jalan/tidur, jangan ganggu
-  if (S.idleAction) return; // udah idle
-  S.idleAction = S.mixer.clipAction(S.clips['Idle_4']);
-  S.idleAction.reset().setLoop(THREE.LoopRepeat).fadeIn(0.3).play();
-}
-function stopIdle(){
-  if (S.idleAction){ S.idleAction.fadeOut(0.3); S.idleAction = null; }
-}
-
-// ---------- Lambaikan tangan (Wave sekali, terus balik idle) ----------
-function playWave(){
-  if (!S.mixer || !S.summoned) return;
-  if (!S.clips['Wave_One_Hand']){ playIdle(); return; }
-  stopIdle();
-  if (S.current){ S.current.fadeOut(0.2); S.current = null; }
-  const wave = S.mixer.clipAction(S.clips['Wave_One_Hand']);
+function playWaveFor(f){
+  if (!f.mixer || !f.summoned) return;
+  if (!f.clips['Wave_One_Hand']){ playIdleFor(f); return; }
+  stopIdleFor(f);
+  if (f.current){ f.current.fadeOut(0.2); f.current = null; }
+  const wave = f.mixer.clipAction(f.clips['Wave_One_Hand']);
   wave.reset().setLoop(THREE.LoopOnce);
   wave.clampWhenFinished = true;
   wave.fadeIn(0.2).play();
   const onFinish = (e)=>{
     if (e.action === wave){
-      S.mixer.removeEventListener('finished', onFinish);
-      playIdle();
+      f.mixer.removeEventListener('finished', onFinish);
+      playIdleFor(f);
     }
   };
-  S.mixer.addEventListener('finished', onFinish);
+  f.mixer.addEventListener('finished', onFinish);
 }
+function playWave(){ activeFairies().forEach(f=>playWaveFor(f)); }
 
-// ---------- Tepuk tangan (Clapping, terus sampai disuruh berhenti) ----------
 function playClap(){
-  if (!S.mixer || !S.clips['Clapping_Run']) return;
-  if (S.started && !S.summoned) summonFairy();
-  stopIdle();
-  S.approach = null;
-  if (S.walkAction){ S.walkAction.stop(); S.walkAction = null; }
-  if (S.current){ S.current.fadeOut(0.3); S.current = null; }
+  const act = activeFairies();
+  if (!act.length) summonAll();
+  activeFairies().forEach(f=>{
+    if (!f.mixer || !f.clips['Clapping_Run']) return;
+    stopIdleFor(f);
+    f.approach = null;
+    if (f.walkAction){ f.walkAction.stop(); f.walkAction = null; }
+    if (f.current){ f.current.fadeOut(0.3); f.current = null; }
+    const clap = f.mixer.clipAction(f.clips['Clapping_Run']);
+    clap.reset().setLoop(THREE.LoopRepeat).fadeIn(0.3).play();
+    f.current = clap;
+  });
   Music.stop();
-  const clap = S.mixer.clipAction(S.clips['Clapping_Run']);
-  clap.reset().setLoop(THREE.LoopRepeat).fadeIn(0.3).play();
-  S.current = clap;
-  toast('Peri tepuk tangan! 👏');
+  toast('Para peri tepuk tangan! 👏');
 }
-
-// ---------- Tidur (sleep, terus sampai dibangunin) ----------
 function playSleep(){
-  if (!S.mixer || !S.clips['sleep']) return;
-  if (S.started && !S.summoned) summonFairy();
-  stopIdle();
-  S.approach = null;
-  if (S.walkAction){ S.walkAction.stop(); S.walkAction = null; }
-  if (S.current){ S.current.fadeOut(0.3); S.current = null; }
+  const act = activeFairies();
+  if (!act.length) summonAll();
+  activeFairies().forEach(f=>{
+    if (!f.mixer || !f.clips['sleep']) return;
+    stopIdleFor(f);
+    f.approach = null;
+    if (f.walkAction){ f.walkAction.stop(); f.walkAction = null; }
+    if (f.current){ f.current.fadeOut(0.3); f.current = null; }
+    const sl = f.mixer.clipAction(f.clips['sleep']);
+    sl.reset().setLoop(THREE.LoopRepeat).fadeIn(0.3).play();
+    f.current = sl;
+  });
   Music.stop();
-  const sl = S.mixer.clipAction(S.clips['sleep']);
-  sl.reset().setLoop(THREE.LoopRepeat).fadeIn(0.3).play();
-  S.current = sl;
-  toast('Peri tidur… 😴 Bilang "bangun" buat bangunin');
+  toast('Para peri tidur… 😴 Bilang "bangun" buat bangunin');
 }
 function wakeUp(){
-  if (S.current && S.current.getClip().name === 'sleep'){
-    S.current.fadeOut(0.3); S.current = null;
-    playIdle();
-    toast('Peri bangun! 🦋');
-  }
+  let woke = false;
+  activeFairies().forEach(f=>{
+    if (f.current && f.current.getClip().name === 'sleep'){
+      f.current.fadeOut(0.3); f.current = null;
+      playIdleFor(f);
+      woke = true;
+    }
+  });
+  if (woke) toast('Para peri bangun! 🦋');
 }
 
 // ---------- Camera orbit (3D-view mode, PC + touch) ----------
 const el = renderer.domElement;
 function updateCamera(){
-  if (S.arSession) return; // XR drives the camera
-  const t = S.fairy ? S.fairy.position : new THREE.Vector3();
+  if (S.arSession) return;
+  const tx=0, ty=0.45, tz=0;
   const cp = Math.cos(S.camPitch), sp = Math.sin(S.camPitch);
   camera.position.set(
-    t.x + S.camDist * cp * Math.sin(S.camYaw),
-    t.y + 0.55 + S.camDist * sp,
-    t.z + S.camDist * cp * Math.cos(S.camYaw)
+    tx + S.camDist * cp * Math.sin(S.camYaw),
+    ty + S.camDist * sp,
+    tz + S.camDist * cp * Math.cos(S.camYaw)
   );
-  camera.lookAt(t.x, t.y + 0.45, t.z);
+  camera.lookAt(tx, ty, tz);
 }
-el.addEventListener('pointerdown', e=>{ S.drag = { x:e.clientX, y:e.clientY, moved:0, t0:performance.now(), x0:e.clientX }; });
+el.addEventListener('pointerdown', e=>{ S.drag = { x:e.clientX, y:e.clientY, moved:0 }; });
 el.addEventListener('pointermove', e=>{
   if (!S.drag) return;
   const dx = e.clientX - S.drag.x, dy = e.clientY - S.drag.y;
@@ -418,76 +442,73 @@ el.addEventListener('pointermove', e=>{
   S.camPitch = THREE.MathUtils.clamp(S.camPitch + dy * 0.004, 0.08, 1.2);
   S.drag.x = e.clientX; S.drag.y = e.clientY;
 });
-el.addEventListener('pointerup', e=>{
-  if (!S.drag) return;
-  // Tap (bukan geser) di mode AR = tempatkan/pindah peri
-  if (S.drag.moved < 8 && S.arSession && S.reticle.visible){
-    S.fairy.position.copy(S.reticle.position);
-    S.fairy.position.y = S.reticle.position.y;
-    S.groundY = S.reticle.position.y;
-    S.placed = true;
-    toast('Peri pindah ke sini ✨');
-  }
-  S.drag = null;
-});
+el.addEventListener('pointerup', ()=>{ S.drag = null; });
 el.addEventListener('wheel', e=>{
   S.camDist = THREE.MathUtils.clamp(S.camDist + e.deltaY * 0.002, 0.9, 6);
 }, { passive:true });
 
 // ---------- Panggil / sembunyikan peri ----------
-function summonFairy(){
-  if (!S.fairy || S.summoned) return;
-  // Kalau lagi mode cari dan belum ketemu, panggil = dia teleport ke depan lu
-  if (S.searchMode && !S.found){
-    S.fairy.position.set(0, 0, -1.5);
-    S.groundY = 0;
-    S.searchMode = false;
-    S.found = true;
-  }
-  S.summoned = true;
-  S.fairy.visible = true;
-  S.groundY = S.fairy.position.y;
-  S.popT = 0; // animasi muncul (scale 0 -> 1)
-  document.getElementById('hint').textContent = 'Bilang "joget" biar dia menari 💃 · "diam" buat berhenti · "come here" buat mendekat';
-  toast('Peri muncul! 🦋 Bilang "joget" biar dia menari.');
-  // Sapa: lambaikan tangan, terus berdiri idle
+function summonAll(){
+  // "peri" = munculin SEMUA peri di tempat mereka masing-masing (biar keliatan dimana-mana)
+  S.fairies.forEach(f=>{
+    if (f.summoned) return;
+    f.summoned = true; f.found = true;
+    f.group.visible = true;
+    f.popT = 0;
+  });
+  S.searchMode = false;
+  S.foundCount = S.fairies.length;
+  document.getElementById('hint').textContent = 'Bilang "joget" biar mereka menari 💃 · "diam" buat berhenti · "come here" buat mendekat';
+  toast('Para peri muncul! 🦋');
   playWave();
 }
+function summonFairy(){ summonAll(); }
 function dismissFairy(){
-  if (!S.fairy || !S.summoned) return;
-  S.summoned = false;
-  S.fairy.visible = false;
-  stopDance();
-  stopIdle();
-  S.approach = null;
-  if (S.walkAction){ S.walkAction.stop(); S.walkAction = null; }
+  const act = activeFairies();
+  if (!act.length) return;
+  act.forEach(f=>{
+    f.summoned = false; f.found = false;
+    f.group.visible = false;
+    stopDanceFor(f);
+    stopIdleFor(f);
+    f.approach = null;
+    if (f.walkAction){ f.walkAction.stop(); f.walkAction = null; }
+  });
   Music.stop();
-  document.getElementById('hint').textContent = 'Bilang: "hai peri" · "joget" · "i love you" · "come here" · "tepuk tangan" · "tidur" · "diam"';
-  toast('Peri sembunyi 🙈');
+  document.getElementById('hint').textContent = 'Bilang: "joget" · "i love you" · "come here" · "tepuk tangan" · "tidur" · "diam"';
+  toast('Para peri sembunyi 🙈');
+}
+function stopDanceFor(f){
+  if (f.current){ f.current.fadeOut(0.3); f.current = null; }
 }
 
 // ---------- Come here (mendekat ke kamera / ke lu) ----------
 function comeHere(){
-  if (!S.fairy || !S.summoned) { toast('Panggil peri dulu 🦋'); return; }
-  // Target: 0,5 m di depan kamera (di tanah), biar dia berhenti pas di depan lu
-  const cx = camera.position.x, cz = camera.position.z;
-  const fx = S.fairy.position.x, fz = S.fairy.position.z;
-  let dx = cx - fx, dz = cz - fz;
-  const dist = Math.hypot(dx, dz) || 1;
-  dx /= dist; dz /= dist;
-  const tx = cx - dx * 0.5, tz = cz - dz * 0.5;
-  S.approach = { x: tx, z: tz };
-  // Berhenti joget, jalan mendekat (Confident_Strut)
-  if (S.current){ S.current.fadeOut(0.3); S.current = null; }
+  const act = activeFairies();
+  if (!act.length){ toast('Cari peri dulu 🔍'); return; }
+  S.hereSpoken = false;
+  act.forEach((f,i)=>{
+    const cx = camera.position.x, cz = camera.position.z;
+    let dx = cx - f.group.position.x, dz = cz - f.group.position.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    dx/=dist; dz/=dist;
+    // Tiap peri berhenti di titik beda (busur di depan lu) biar ga numpuk
+    const side = (i - (act.length-1)/2) * 0.45;
+    const px = -dz, pz = dx;
+    const tx = cx - dx*0.5 + px*side;
+    const tz = cz - dz*0.5 + pz*side;
+    f.approach = { x:tx, z:tz };
+    if (f.current){ f.current.fadeOut(0.3); f.current = null; }
+    stopIdleFor(f);
+    const walkClip = f.clips['Confident_Strut'] || f.clips['Walking_Woman'];
+    if (walkClip){
+      if (f.walkAction) f.walkAction.stop();
+      f.walkAction = f.mixer.clipAction(walkClip);
+      f.walkAction.reset().setLoop(THREE.LoopRepeat).fadeIn(0.3).play();
+    }
+  });
   Music.stop();
-  stopIdle();
-  const walkClip = S.clips['Confident_Strut'] || S.clips['Walking_Woman'];
-  if (walkClip){
-    if (S.walkAction) S.walkAction.stop();
-    S.walkAction = S.mixer.clipAction(walkClip);
-    S.walkAction.reset().setLoop(THREE.LoopRepeat).fadeIn(0.3).play();
-  }
-  toast('Peri mendekat! 📍');
+  toast('Para peri mendekat! 📍');
 }
 
 // ---------- START ----------
@@ -495,102 +516,99 @@ startBtn.onclick = async ()=>{
   S.started = true;
   document.getElementById('title').style.display = 'none';
   document.getElementById('hud').classList.add('on');
-  // Peri mulai sembunyi — baru muncul pas dipanggil
-  if (S.fairy) S.fairy.visible = false;
-  // Mic langsung nyala otomatis — ga ada tombol, cukup ngomong
   startListening();
-  // Minta izin kamera dulu (biar muncul popup izin) — terus langsung lepas,
-  // kameranya dipakai AR. Kalau ditolak/gagal, tetep coba masuk AR.
   try {
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
       const stream = await navigator.mediaDevices.getUserMedia({ video:true });
       stream.getTracks().forEach(t=>t.stop());
     }
   } catch(e) { console.warn('izin kamera gagal/ditolak:', e); }
-  // Kamera AR langsung buka pas START (tap = gesture, jadi session diizinkan)
   enterAr();
   toast('Cari peri di kamarmu… putar HP-mu 🔍');
 };
 
 // ---------- Cari peri (mode search, AR) ----------
-// Peri disembunyikan di satu lokasi acak di sekitarmu (bukan di depan).
-// Lu yang cari dia dengan muterin HP — ga perlu bilang "peri".
-function placeFairyForSearch(){
-  if (!S.fairy) return;
-  // Sudut acak 70°–290° dari arah depan (biar ga langsung keliatan pas buka AR)
-  const ang = (70 + Math.random() * 220) * Math.PI / 180;
-  const dist = 2 + Math.random() * 1.5; // 2–3,5 m
-  const x = Math.sin(ang) * dist;
-  const z = -Math.cos(ang) * dist;
-  const y = 0.6 + Math.random() * 0.6; // melayang 0,6–1,2 m
-  S.fairy.position.set(x, y, z);
-  S.groundY = y;
-  S.fairy.visible = false;
-  S.summoned = false;
-  S.searchMode = true;
-  S.found = false;
-  document.getElementById('hint').textContent = '🔍 Cari peri di sekitarmu… putar HP-mu pelan-pelan!';
+// 5 peri disebar ke segala arah di sekitarmu — lu yang cari mereka.
+function placeFairiesForSearch(){
+  S.fairies.forEach((f,i)=>{
+    const ang = (i / S.fairies.length) * Math.PI * 2 + Math.random()*0.6;
+    const dist = 2 + Math.random()*1.5; // 2–3,5 m
+    f.group.position.set(Math.sin(ang)*dist, 0.6+Math.random()*0.6, -Math.cos(ang)*dist);
+    f.groundY = f.group.position.y;
+    f.group.visible = false;
+    f.found = false; f.summoned = false;
+    f.popT = 0;
+  });
+  S.searchMode = true; S.foundCount = 0;
+  document.getElementById('hint').textContent = '🔍 Ada 5 peri di sekitarmu! Putar HP-mu pelan-pelan buat nyari mereka!';
 }
-// Cek apakah kamera lagi ngarah ke peri (buat ketemuin dia)
 const _fwd = new THREE.Vector3(), _toFairy = new THREE.Vector3();
 function checkSearchFound(){
-  if (!S.arSession || !S.searchMode || S.found || !S.fairy) return;
-  camera.getWorldDirection(_fwd);
-  _toFairy.copy(S.fairy.position).sub(camera.position).normalize();
-  const dot = _fwd.dot(_toFairy); // 1 = pas di depan kamera
-  const hintEl = document.getElementById('hint');
-  if (dot > 0.90) { // < ~25° dari tengah layar → ketemu!
-    S.found = true;
-    S.searchMode = false;
-    S.summoned = true;
-    S.fairy.visible = true;
-    S.popT = 0;
-    hintEl.textContent = 'Bilang "joget" biar dia menari 💃 · "diam" buat berhenti · "come here" buat mendekat';
-    toast('Ketemu! 🦋');
-    speak('Hai! Kamu ketemu aku!');
-    playWave();
-  } else if (dot > 0.5) {
-    hintEl.textContent = '🔥 Hangat… hampir ketemu, terus putar!';
-  } else if (dot > 0) {
-    hintEl.textContent = '🌡️ Agak hangat… putar lagi!';
-  } else {
-    hintEl.textContent = '❄️ Dingin… dia bukan di arah situ, putar HP-mu!';
+  if (!S.arSession || !S.searchMode) return;
+  // Cari peri yang kena arah kamera (satu per frame biar suaranya ga dobel)
+  for (const f of S.fairies){
+    if (f.found) continue;
+    camera.getWorldDirection(_fwd);
+    _toFairy.copy(f.group.position).sub(camera.position).normalize();
+    const dot = _fwd.dot(_toFairy);
+    if (dot > 0.90){
+      f.found = true; f.summoned = true; f.group.visible = true; f.popT = 0;
+      S.foundCount++;
+      playWaveFor(f);
+      speak('Hai! Kamu ketemu aku!');
+      toast(`Ketemu! 🦋 (${S.foundCount}/${S.fairies.length} peri)`);
+      if (S.foundCount >= S.fairies.length){
+        S.searchMode = false;
+        document.getElementById('hint').textContent = 'Bilang "joget" biar mereka menari 💃 · "diam" buat berhenti · "come here" buat mendekat';
+        toast('Semua peri ketemu! 🎉');
+      }
+      return;
+    }
   }
+  // Petunjuk panas/dingin dari peri terdekat yang belum ketemu
+  if (!S.searchMode) return;
+  let bestDot = -2;
+  for (const f of S.fairies){
+    if (f.found) continue;
+    camera.getWorldDirection(_fwd);
+    _toFairy.copy(f.group.position).sub(camera.position).normalize();
+    bestDot = Math.max(bestDot, _fwd.dot(_toFairy));
+  }
+  const hintEl = document.getElementById('hint');
+  const c = `(${S.foundCount}/${S.fairies.length})`;
+  if (bestDot > 0.5) hintEl.textContent = `🔥 Hangat… hampir ketemu! ${c}`;
+  else if (bestDot > 0) hintEl.textContent = `🌡️ Agak hangat… putar lagi! ${c}`;
+  else hintEl.textContent = `❄️ Dingin… bukan di arah situ! ${c}`;
 }
 
-// ---------- WebXR AR (masuk/keluar lewat suara) ----------
+// ---------- WebXR AR ----------
 async function enterAr(){
   if (S.arSession){ toast('Udah di mode AR ✨'); return; }
   if (!('xr' in navigator)){ toast('📱 AR tidak didukung di browser ini'); return; }
   try {
-    // Langsung minta session — harus dipanggil dari gesture (tap START),
-    // jadi jangan ada await sebelum requestSession di sini.
     const session = await navigator.xr.requestSession('immersive-ar', {
       requiredFeatures:['hit-test'],
       optionalFeatures:['dom-overlay'],
       domOverlay:{ root: document.getElementById('hud') },
     });
-    // PENTING: three.js default reference space itu 'local-floor' — HP lu ga dukung itu.
-    // Contoh resmi three.js (ARButton) selalu set ke 'local' dulu sebelum setSession.
     renderer.xr.setReferenceSpaceType('local');
     await renderer.xr.setSession(session);
     S.arSession = session;
     S.placed = false;
-    // Background harus transparan biar feed kamera keliatan (kalau solid, kamera ketutup)
     scene.background = null;
     ground.visible = false; ring.visible = false;
-    document.getElementById('hint').textContent = '🔍 Cari peri di sekitarmu… putar HP-mu pelan-pelan!';
+    document.getElementById('hint').textContent = '🔍 Ada 5 peri di sekitarmu! Putar HP-mu pelan-pelan buat nyari mereka!';
     session.addEventListener('end', ()=>{
       S.arSession = null; S.hitSource = null;
       S.searchMode = false;
       scene.background = new THREE.Color(0x1a0b2e);
       ground.visible = true; ring.visible = true; reticle.visible = false;
-      document.getElementById('hint').textContent = 'Bilang: "hai peri" · "joget" · "i love you" · "come here" · "tepuk tangan" · "tidur" · "diam"';
+      arrangeFairiesCircle();
+      document.getElementById('hint').textContent = 'Bilang: "joget" · "i love you" · "come here" · "tepuk tangan" · "tidur" · "diam"';
       updateCamera();
     });
-    // Peri disembunyiin di satu lokasi acak — lu yang cari dia (ga perlu dipanggil)
-    placeFairyForSearch();
-    toast('AR aktif! Cari peri di sekitarmu 🔍');
+    placeFairiesForSearch();
+    toast('AR aktif! Cari 5 peri di sekitarmu 🔍');
   } catch(err){
     console.error(err);
     toast('Gagal masuk AR: ' + (err && err.message ? err.message : err));
@@ -605,7 +623,6 @@ function pickVoiceFor(langPrefix){
   const vs = speechSynthesis.getVoices();
   const match = vs.filter(v => v.lang && v.lang.toLowerCase().startsWith(langPrefix));
   if (!match.length) return null;
-  // Utamakan suara cewek (Google Bahasa Indonesia / Google US English itu cewek)
   return match.find(v => /female|google/i.test(v.name)) || match[0];
 }
 function refreshVoices(){
@@ -613,7 +630,6 @@ function refreshVoices(){
   fairyVoiceEn = pickVoiceFor('en');
 }
 if ('speechSynthesis' in window){
-  // Suara dimuat async — siapkan begitu tersedia
   speechSynthesis.addEventListener('voiceschanged', refreshVoices);
   refreshVoices();
 }
@@ -626,7 +642,7 @@ function speak(text, opts={}){
     u.lang = lang;
     const v = lang.toLowerCase().startsWith('en') ? (fairyVoiceEn || pickVoiceFor('en')) : (fairyVoiceId || pickVoiceFor('id'));
     if (v) u.voice = v;
-    u.pitch = opts.pitch ?? 1.3; // nada lebih tinggi = terdengar lebih muda & imut
+    u.pitch = opts.pitch ?? 1.3;
     u.rate = opts.rate ?? 1.05;
     u.volume = 1;
     if (opts.onDone) u.onend = opts.onDone;
@@ -634,10 +650,9 @@ function speak(text, opts={}){
   } catch(e){ console.warn('TTS gagal', e); }
 }
 
-// ---------- Voice control (Bahasa Indonesia) — mic nyala otomatis, tanpa tombol ----------
+// ---------- Voice control ----------
 const voiceStatus = document.getElementById('voice-status');
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-// Kata kunci nama tarian -> nama klip (biar bisa bilang "hip hop", "boom", dll)
 const DANCE_KEYWORDS = [
   ['superlove', 'Superlove_Pop_Dance'], ['shake', 'Shake_It_Off_Dance'],
   ['joyful', 'Joyful_Dance_with_Hand_Sway'], ['all night', 'All_Night_Dance'],
@@ -668,11 +683,11 @@ if (!SR){
       if (Music.muted){ Music.toggleMute(); }
       toast('Musik nyala 🎵');
     } else if (said.includes('peri') || said.includes('fairy') || said.includes('hai') || said.includes('halo') || said.includes('hallo')){
-      const wasHidden = !S.summoned;
-      summonFairy();
-      if (wasHidden && S.summoned) speak('Hallo!');
+      const wasHidden = !activeFairies().length;
+      summonAll();
+      if (wasHidden) speak('Hallo!');
     } else if (said.includes('pergi') || said.includes('sembunyi') || said.includes('hilang')){
-      const wasShown = S.summoned;
+      const wasShown = activeFairies().length > 0;
       dismissFairy();
       if (wasShown) speak('Dadah!');
     } else if (said.includes('tepuk tangan') || said.includes('tepuk') || said.includes('clap')){
@@ -686,11 +701,10 @@ if (!SR){
       speak('Love you toooo!', { lang:'en-US', pitch:1.15, rate:0.9 });
       toast('💕');
     } else if (said.includes('diam') || said.includes('berhenti') || said.includes('stop')){
-      stopDance(); toast('Peri diam 💤');
+      stopDance(); toast('Para peri diam 💤');
     } else if (said.includes('come here') || said.includes('kemari') || said.includes('mendekat') || said.includes('sini') || said.includes('dekat')){
       comeHere();
     } else if (said.includes('joget') || said.includes('tari') || said.includes('dance') || said.includes('nari')){
-      // Dia manggil musik dulu (nada panjang), baru musik nyala + dia joget
       const named = DANCE_KEYWORDS.find(([kw])=>said.includes(kw));
       const danceName = named ? named[1] : (S.lastDance || 'Hip_Hop_Dance_4');
       speak('Musiiiiik!', { rate:0.75 });
@@ -728,66 +742,53 @@ function stopListening(){
 const clock = new THREE.Clock();
 renderer.setAnimationLoop((t, frame)=>{
   const dt = Math.min(clock.getDelta(), 0.05);
-  if (S.mixer) S.mixer.update(dt);
-  // Mode cari: cek apakah kamera udah ngarah ke peri
+  for (const f of S.fairies) if (f.mixer) f.mixer.update(dt);
   checkSearchFound();
-  // Peri selalu menoleh ke kamera (nengok ke kamu yang manggil)
-  if (S.fairy && S.fairy.visible && S.summoned){
-    const dx = camera.position.x - S.fairy.position.x;
-    const dz = camera.position.z - S.fairy.position.z;
-    const targetYaw = Math.atan2(dx, dz);
-    let diff = targetYaw - S.fairy.rotation.y;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    S.fairy.rotation.y += diff * Math.min(1, dt * 6);
-  }
-  // Animasi muncul (pop-in) + goyangan halus mengikuti beat
-  if (S.fairy && S.fairy.visible){
-    if (S.popT < 1) S.popT = Math.min(1, S.popT + dt * 2.2);
-    const ease = 1 - Math.pow(1 - S.popT, 3); // ease-out cubic
-    const shimmer = S.current ? 1 + Math.sin(t * 0.004) * 0.012 : 1;
-    const s = Math.max(0.001, ease * shimmer);
-    S.fairy.scale.set(s, s, s);
-    // Idle pakai animasi Idle_4 (bukan bob prosedural lagi)
-    if (S.summoned && !S.current && !S.walkAction){
-      S.fairy.position.y = S.groundY;
-      playIdle();
-    } else if (S.current || S.walkAction){
-      S.fairy.position.y = S.groundY;
+  for (const f of S.fairies){
+    // Nengok ke kamera
+    if (f.group.visible && f.summoned){
+      const dx = camera.position.x - f.group.position.x;
+      const dz = camera.position.z - f.group.position.z;
+      const targetYaw = Math.atan2(dx, dz);
+      let diff = targetYaw - f.group.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      f.group.rotation.y += diff * Math.min(1, dt * 6);
     }
-  }
-  // Come here: jalan mendekat ke kamera sampai 0,5 m, lalu berhenti + idle
-  if (S.approach && S.fairy && S.fairy.visible){
-    const dx = S.approach.x - S.fairy.position.x;
-    const dz = S.approach.z - S.fairy.position.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist < 0.1){
-      S.approach = null;
-      if (S.walkAction){ S.walkAction.fadeOut(0.3); S.walkAction = null; }
-      playIdle();
-      speak("Yes, I'm here!", { lang:'en-US', pitch:1.3, rate:1.05 });
-      toast('Peri udah di depan lu! 🦋');
-    } else {
-      const step = Math.min(dist, 1.0 * dt); // 1,0 m/detik — peri terbang cepat ke lu
-      S.fairy.position.x += (dx / dist) * step;
-      S.fairy.position.z += (dz / dist) * step;
-      S.groundY = S.fairy.position.y;
-    }
-  }
-  // AR hit-test reticle
-  if (S.arSession && frame && S.hitSource){
-    const refSpace = renderer.xr.getReferenceSpace();
-    const hits = frame.getHitTestResults(S.hitSource);
-    if (hits.length > 0){
-      const pose = hits[0].getPose(refSpace);
-      reticle.visible = true;
-      reticle.position.set(pose.transform.position.x, pose.transform.position.y, pose.transform.position.z);
-      if (!S.placed && S.fairy){
-        S.fairy.position.copy(reticle.position);
-        S.fairy.position.y = reticle.position.y;
+    // Pop-in + goyangan halus
+    if (f.group.visible){
+      if (f.popT < 1) f.popT = Math.min(1, f.popT + dt * 2.2);
+      const ease = 1 - Math.pow(1 - f.popT, 3);
+      const shimmer = f.current ? 1 + Math.sin(t * 0.004) * 0.012 : 1;
+      const s = Math.max(0.001, ease * shimmer);
+      f.group.scale.set(s, s, s);
+      if (f.summoned && !f.current && !f.walkAction){
+        f.group.position.y = f.groundY;
+        playIdleFor(f);
+      } else if (f.current || f.walkAction){
+        f.group.position.y = f.groundY;
       }
-    } else {
-      reticle.visible = false;
+    }
+    // Come here: jalan mendekat sampai 0,5 m
+    if (f.approach && f.group.visible){
+      const dx = f.approach.x - f.group.position.x;
+      const dz = f.approach.z - f.group.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.1){
+        f.approach = null;
+        if (f.walkAction){ f.walkAction.fadeOut(0.3); f.walkAction = null; }
+        playIdleFor(f);
+        if (!S.hereSpoken){
+          S.hereSpoken = true;
+          speak("Yes, I'm here!", { lang:'en-US', pitch:1.3, rate:1.05 });
+          toast('Para peri udah di depan lu! 🦋');
+        }
+      } else {
+        const step = Math.min(dist, 1.0 * dt);
+        f.group.position.x += (dx / dist) * step;
+        f.group.position.z += (dz / dist) * step;
+        f.groundY = f.group.position.y;
+      }
     }
   }
   updateCamera();
@@ -800,8 +801,7 @@ addEventListener('resize', ()=>{
   renderer.setSize(innerWidth, innerHeight);
 });
 
-// Expose for debugging / tests
-window.__fairy = { S, playDance, stopDance, summonFairy, dismissFairy, comeHere, enterAr, endAr, startListening, speak, playWave, playIdle, playClap, playSleep, wakeUp, Music, DANCE_STYLE };
+window.__fairy = { S, playDance, stopDance, summonFairy, summonAll, dismissFairy, comeHere, enterAr, endAr, startListening, speak, playWave, playIdle, playClap, playSleep, wakeUp, Music, DANCE_STYLE, FAIRY_COUNT };
 </script>
 </body>
 </html>
