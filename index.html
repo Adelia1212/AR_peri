@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>FAIRY AR — Peri Kupu-Kupu Menari | Meshy Z-Axis Awards</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#1a0b2e; font-family:'Segoe UI', system-ui, -apple-system, sans-serif; }
+  #app { position:fixed; inset:0; }
+  canvas { display:block; }
+
+  /* ---------- Loading / title screen ---------- */
+  #title {
+    position:fixed; inset:0; z-index:10;
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+    background:linear-gradient(180deg, rgba(26,11,46,.25) 0%, rgba(26,11,46,.55) 55%, rgba(26,11,46,.92) 100%),
+      url('./fairy-meshy-render.png') center 18%/auto 62% no-repeat, #1a0b2e;
+    color:#fff; text-align:center; padding:0 20px 34px;
+  }
+  #title h1 {
+    font-size:clamp(38px, 9vw, 64px); letter-spacing:.14em; font-weight:800;
+    background:linear-gradient(90deg,#ffd6f5,#c9a7ff,#8fd8ff,#ffd6f5);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 0 32px rgba(201,167,255,.35);
+  }
+  #title h2 { font-size:clamp(14px, 3.4vw, 19px); font-weight:500; color:#f3e8ff; margin-top:6px; }
+  #title p.tag { font-size:clamp(12px, 3vw, 15px); color:#d9c8f5; margin-top:10px; max-width:520px; line-height:1.55; }
+  #start-btn {
+    margin-top:22px; padding:15px 44px; font-size:18px; font-weight:700; letter-spacing:.06em;
+    color:#2a0a4a; background:linear-gradient(90deg,#ffb3e6,#c9a7ff);
+    border:none; border-radius:999px; cursor:pointer;
+    box-shadow:0 6px 28px rgba(255,179,230,.45);
+  }
+  #start-btn:disabled { opacity:.55; cursor:wait; box-shadow:none; }
+  #load-wrap { width:min(420px, 86vw); margin-top:16px; }
+  #load-bar { height:10px; border-radius:999px; background:rgba(255,255,255,.18); overflow:hidden; }
+  #load-fill { height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg,#ffb3e6,#8fd8ff); transition:width .2s; }
+  #load-text { margin-top:8px; font-size:13px; color:#e6d9ff; }
+
+  /* ---------- HUD (after START) ---------- */
+  #hud { position:fixed; inset:0; z-index:5; pointer-events:none; display:none; }
+  #hud.on { display:block; }
+  #hud-top {
+    position:absolute; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:flex-start;
+    padding:12px 14px;
+  }
+  #hud-title { color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.6); }
+  #hud-title b { font-size:17px; letter-spacing:.12em; }
+  #hud-title span { display:block; font-size:12px; opacity:.85; margin-top:2px; }
+  #listen-ind {
+    display:flex; align-items:center; gap:8px;
+    color:#fff; font-size:14px; font-weight:600; text-shadow:0 1px 6px rgba(0,0,0,.7);
+    background:rgba(42,10,74,.55); border:1.5px solid rgba(255,255,255,.55);
+    padding:9px 15px; border-radius:999px;
+  }
+  #listen-dot { width:10px; height:10px; border-radius:50%; background:#ff5d8f; animation:pulse 1.2s infinite; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(255,93,143,.6)} 100%{box-shadow:0 0 0 10px rgba(255,93,143,0)} }
+  #voice-status {
+    position:absolute; top:74px; right:14px; max-width:260px; text-align:right;
+    color:#fff; font-size:13px; text-shadow:0 1px 6px rgba(0,0,0,.7); min-height:18px;
+  }
+  #hint {
+    position:absolute; left:50%; bottom:28px; transform:translateX(-50%);
+    color:#fff; font-size:13px; text-align:center; text-shadow:0 1px 8px rgba(0,0,0,.75);
+    background:rgba(0,0,0,.32); padding:9px 16px; border-radius:14px; max-width:92vw; line-height:1.6;
+  }
+  #toast {
+    position:absolute; left:50%; top:38%; transform:translate(-50%,-50%);
+    background:rgba(0,0,0,.65); color:#fff; padding:12px 20px; border-radius:14px;
+    font-size:15px; text-align:center; display:none; max-width:86vw;
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./three.module.js" } }
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="title">
+  <h1>FAIRY AR</h1>
+  <h2>🦋 Peri Kupu-Kupu Menari di Duniamu</h2>
+  <p class="tag">Peri kecil bersayap kupu-kupu muncul lewat kamera HP dan menari untukmu. Ga ada tombol — cukup ngomong: "peri", "joget", "diam", "come here", "masuk AR".</p>
+  <button id="start-btn" disabled>⏳ Memuat peri…</button>
+  <div id="load-wrap">
+    <div id="load-bar"><div id="load-fill"></div></div>
+    <div id="load-text">Mengunduh peri… 0%</div>
+  </div>
+</div>
+
+<div id="hud">
+  <div id="hud-top">
+    <div id="hud-title"><b>FAIRY AR</b><span>Peri Kupu-Kupu · Meshy Z-Axis XR</span></div>
+    <div id="listen-ind"><span id="listen-dot"></span>🎙️ Mendengarkan…</div>
+  </div>
+  <div id="voice-status"></div>
+  <div id="hint">Bilang: "hai peri" · "joget" · "i love you" · "come here" · "tepuk tangan" · "tidur" · "diam"</div>
+  <div id="toast"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './GLTFLoader.js';
+
+// ---------- State ----------
+const S = {
+  started:false, summoned:false, fairy:null, mixer:null, clips:{}, current:null, lastDance:'Hip_Hop_Dance_4',
+  arSupported:false, arSession:null, hitSource:null, hitSpace:null,
+  placed:false, reticle:null, camYaw:0.6, camPitch:0.32, camDist:2.2,
+  drag:null, voice:null, listening:false, popT:1, groundY:0, idlePhase:0,
+  approach:null, walkAction:null, idleAction:null,
+};
+const DANCES = [
+  ['Superlove_Pop_Dance','💃 Superlove Pop'],
+  ['All_Night_Dance','🌙 All Night'],
+  ['Boom_Dance','💥 Boom'],
+  ['Breakdance_1990','🕺 Breakdance'],
+  ['Hip_Hop_Dance_4','🎧 Hip Hop'],
+  ['Joyful_Dance_with_Hand_Sway','😊 Joyful'],
+  ['Shake_It_Off_Dance','✨ Shake It Off'],
+  ['FunnyDancing_02','😂 Funny'],
+];
+// Dance -> music style (3 lagu, masing-masing cocok dengan gaya tariannya)
+const DANCE_STYLE = {
+  'Superlove_Pop_Dance':'pop', 'Shake_It_Off_Dance':'pop', 'Joyful_Dance_with_Hand_Sway':'pop',
+  'Hip_Hop_Dance_4':'hiphop', 'Boom_Dance':'hiphop', 'Breakdance_1990':'hiphop',
+  'All_Night_Dance':'dreamy', 'FunnyDancing_02':'dreamy',
+};
+const STYLE_NAME = { pop:'🎵 Pop Ceria', hiphop:'🎵 Hip Hop', dreamy:'🎵 Dreamy' };
+
+// ---------- Music engine (WebAudio, 3 loop gaya) ----------
+// Nada (Hz). 0 = diam.
+const N = {
+  C2:65.41, D2:73.42, E2:82.41, F2:87.31, G2:98.00, A2:110.00, B2:123.47,
+  C3:130.81, D3:146.83, E3:164.81, F3:174.61, G3:196.00, A3:220.00, B3:246.94,
+  C4:261.63, D4:293.66, E4:329.63, F4:349.23, G4:392.00, A4:440.00, B4:493.88,
+  C5:523.25, D5:587.33, E5:659.25, F5:698.46, G5:783.99, A5:880.00,
+};
+// 16 langkah per loop. bass / lead / kick / snare / hat (1=main, 0=diam)
+const MUSIC_STYLES = {
+  pop: { bpm:122, bass:[N.C3,0,0,N.C3, 0,0,N.A2,0, N.F2,0,0,N.F2, 0,0,N.G2,0],
+    lead:[N.E4,0,N.G4,0, N.A4,0,N.G4,0, N.C5,0,N.A4,0, N.G4,0,N.E4,0],
+    kick:[1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+    snare:[0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+    hat:[0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0] },
+  hiphop: { bpm:92, bass:[N.C2,0,0,0, 0,0,N.C2,0, N.A2,0,0,0, N.G2,0,0,0],
+    lead:[N.E4,0,0,0, 0,0,N.G4,0, 0,0,0,0, N.A4,0,0,0],
+    kick:[1,0,0,1, 0,0,1,0, 0,1,0,0, 1,0,0,0],
+    snare:[0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+    hat:[1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,1] },
+  dreamy: { bpm:80, bass:[N.C3,0,0,0, 0,0,0,0, N.A2,0,0,0, 0,0,0,0],
+    lead:[N.C5,N.E5,N.G5,N.E5, N.A4,N.C5,N.E5,N.C5, N.F4,N.A4,N.C5,N.A4, N.G4,N.B4,N.D5,N.B4],
+    kick:[1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+    snare:[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+    hat:[0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0] },
+};
+const Music = {
+  ctx:null, master:null, style:'pop', step:0, timer:null, muted:false, noiseBuf:null,
+  init(){
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0.5;
+    this.master.connect(this.ctx.destination);
+    // Noise buffer untuk snare/hat
+    const len = this.ctx.sampleRate * 0.2;
+    this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = this.noiseBuf.getChannelData(0);
+    for (let i=0;i<len;i++) d[i] = Math.random()*2-1;
+  },
+  tone(freq, t, dur, type, vol, dest){
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(dest || this.master);
+    o.start(t); o.stop(t + dur + 0.05);
+  },
+  noise(t, dur, vol, freq){
+    const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf;
+    const f = this.ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = freq || 4000;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f); f.connect(g); g.connect(this.master);
+    s.start(t); s.stop(t + dur + 0.05);
+  },
+  playStep(){
+    const st = MUSIC_STYLES[this.style];
+    const stepDur = 60 / st.bpm / 4;
+    const t = this.ctx.currentTime + 0.05;
+    const i = this.step % 16;
+    const bass = st.bass[i], lead = st.lead[i];
+    if (bass) this.tone(bass, t, stepDur*1.8, 'sine', 0.5);
+    if (lead) this.tone(lead, t, stepDur*0.9, 'triangle', 0.22);
+    if (st.kick[i]){
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(150, t);
+      o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+      g.gain.setValueAtTime(0.7, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.2);
+    }
+    if (st.snare[i]) this.noise(t, 0.12, 0.25, 1800);
+    if (st.hat[i]) this.noise(t, 0.04, 0.10, 8000);
+    this.step++;
+    this.timer = setTimeout(()=>this.playStep(), stepDur*1000);
+  },
+  setStyle(style){
+    if (!MUSIC_STYLES[style]) return;
+    this.style = style;
+  },
+  start(style){
+    this.init();
+    if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    this.setStyle(style || 'pop');
+    this.stop();
+    this.step = 0;
+    this.playStep();
+  },
+  stop(){ if (this.timer){ clearTimeout(this.timer); this.timer = null; } },
+  toggleMute(){
+    this.muted = !this.muted;
+    if (this.master) this.master.gain.value = this.muted ? 0 : 0.5;
+    return this.muted;
+  },
+};
+
+// ---------- Renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+document.getElementById('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a0b2e);
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.05, 100);
+
+// Lights (soft magical)
+scene.add(new THREE.HemisphereLight(0xffe9ff, 0x2a1a4a, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(2, 4, 3); scene.add(sun);
+const pink = new THREE.PointLight(0xff9de2, 12, 8); pink.position.set(-1.5, 1.2, 1); scene.add(pink);
+const blue = new THREE.PointLight(0x8fd8ff, 10, 8); blue.position.set(1.5, 1.2, -1); scene.add(blue);
+
+// Ground disc for 3D-view mode (hidden in AR)
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(3, 48),
+  new THREE.MeshStandardMaterial({ color:0x2c1650, roughness:1, metalness:0 })
+);
+ground.rotation.x = -Math.PI/2; ground.position.y = 0; ground.receiveShadow = true;
+scene.add(ground);
+const ring = new THREE.Mesh(
+  new THREE.RingGeometry(0.55, 0.62, 48),
+  new THREE.MeshBasicMaterial({ color:0xffb3e6, transparent:true, opacity:0.8, side:THREE.DoubleSide })
+);
+ring.rotation.x = -Math.PI/2; ring.position.y = 0.01; scene.add(ring);
+
+// Reticle for AR placement
+const reticle = new THREE.Mesh(
+  new THREE.RingGeometry(0.12, 0.15, 32),
+  new THREE.MeshBasicMaterial({ color:0x8fd8ff, transparent:true, opacity:0.9, side:THREE.DoubleSide })
+);
+reticle.rotation.x = -Math.PI/2; reticle.visible = false;
+scene.add(reticle); S.reticle = reticle;
+
+// ---------- Loading ----------
+const startBtn = document.getElementById('start-btn');
+const loadFill = document.getElementById('load-fill');
+const loadText = document.getElementById('load-text');
+const toastEl = document.getElementById('toast');
+let toastTimer = null;
+function toast(msg, ms=2600){
+  toastEl.textContent = msg; toastEl.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>toastEl.style.display='none', ms);
+}
+
+const loader = new GLTFLoader();
+loader.load('./fairy-rigged.glb', (gltf)=>{
+  const fairy = gltf.scene;
+  fairy.traverse(o=>{ if(o.isMesh){ o.castShadow = true; } });
+  scene.add(fairy);
+  S.fairy = fairy;
+  S.mixer = new THREE.AnimationMixer(fairy);
+  for (const clip of gltf.animations) S.clips[clip.name] = clip;
+  loadFill.style.width = '100%';
+  loadText.textContent = 'Peri siap! ✨';
+  startBtn.disabled = false;
+  startBtn.textContent = '▶ MULAI';
+}, (ev)=>{
+  if (ev.total > 0){
+    const p = Math.round(ev.loaded/ev.total*100);
+    loadFill.style.width = p + '%';
+    loadText.textContent = 'Mengunduh peri… ' + p + '%';
+  }
+}, (err)=>{
+  loadText.textContent = 'Gagal memuat peri. Periksa koneksi lalu muat ulang.';
+  console.error(err);
+});
+
+function playDance(name){
+  if (!S.mixer || !S.clips[name]) return;
+  // Suruh dia joget (otomatis muncul kalau masih sembunyi)
+  if (S.started && !S.summoned) summonFairy();
+  // Berhenti jalan (come here) kalau dia lagi mendekat
+  S.approach = null;
+  if (S.walkAction){ S.walkAction.stop(); S.walkAction = null; }
+  stopIdle();
+  const next = S.mixer.clipAction(S.clips[name]);
+  if (S.current && S.current !== next) S.current.fadeOut(0.3);
+  next.reset().setLoop(THREE.LoopRepeat).fadeIn(0.3).play();
+  S.current = next;
+  S.lastDance = name;
+  // Musik Hip Hop mulai pas dia joget (kalau belum nyala)
+  if (S.started && !Music.timer) Music.start('hiphop');
+}
+function stopDance(){
+  if (S.current){ S.current.fadeOut(0.3); S.current = null; }
+  Music.stop();
+  playIdle();
+}
+
+// ---------- Idle (berdiri natural pakai animasi Idle_4) ----------
+function playIdle(){
+  if (!S.mixer || !S.clips['Idle_4'] || !S.summoned) return;
+  if (S.current || S.walkAction) return; // lagi joget/jalan/tidur, jangan ganggu
+  if (S.idleAction) return; // udah idle
+  S.idleAction = S.mixer.clipAction(S.clips['Idle_4']);
+  S.idleAction.reset().setLoop(THREE.LoopRepeat).fadeIn(0.3).play();
+}
+function stopIdle(){
+  if (S.idleAction){ S.idleAction.fadeOut(0.3); S.idleAction = null; }
+}
+
+// ---------- Lambaikan tangan (Wave sekali, terus balik idle) ----------
+function playWave(){
+  if (!S.mixer || !S.summoned) return;
+  if (!S.clips['Wave_One_Hand']){ playIdle(); return; }
+  stopIdle();
+  if (S.current){ S.current.fadeOut(0.2); S.current = null; }
+  const wave = S.mixer.clipAction(S.clips['Wave_One_Hand']);
+  wave.reset().setLoop(THREE.LoopOnce);
+  wave.clampWhenFinished = true;
+  wave.fadeIn(0.2).play();
+  const onFinish = (e)=>{
+    if (e.action === wave){
+      S.mixer.removeEventListener('finished', onFinish);
+      playIdle();
+    }
+  };
+  S.mixer.addEventListener('finished', onFinish);
+}
+
+// ---------- Tepuk tangan (Clapping, terus sampai disuruh berhenti) ----------
+function playClap(){
+  if (!S.mixer || !S.clips['Clapping_Run']) return;
+  if (S.started && !S.summoned) summonFairy();
+  stopIdle();
+  S.approach = null;
+  if (S.walkAction){ S.walkAction.stop(); S.walkAction = null; }
+  if (S.current){ S.current.fadeOut(0.3); S.current = null; }
+  Music.stop();
+  const clap = S.mixer.clipAction(S.clips['Clapping_Run']);
+  clap.reset().setLoop(THREE.LoopRepeat).fadeIn(0.3).play();
+  S.current = clap;
+  toast('Peri tepuk tangan! 👏');
+}
+
+// ---------- Tidur (sleep, terus sampai dibangunin) ----------
+function playSleep(){
+  if (!S.mixer || !S.clips['sleep']) return;
+  if (S.started && !S.summoned) summonFairy();
+  stopIdle();
+  S.approach = null;
+  if (S.walkAction){ S.walkAction.stop(); S.walkAction = null; }
+  if (S.current){ S.current.fadeOut(0.3); S.current = null; }
+  Music.stop();
+  const sl = S.mixer.clipAction(S.clips['sleep']);
+  sl.reset().setLoop(THREE.LoopRepeat).fadeIn(0.3).play();
+  S.current = sl;
+  toast('Peri tidur… 😴 Bilang "bangun" buat bangunin');
+}
+function wakeUp(){
+  if (S.current && S.current.getClip().name === 'sleep'){
+    S.current.fadeOut(0.3); S.current = null;
+    playIdle();
+    toast('Peri bangun! 🦋');
+  }
+}
+
+// ---------- Camera orbit (3D-view mode, PC + touch) ----------
+const el = renderer.domElement;
+function updateCamera(){
+  if (S.arSession) return; // XR drives the camera
+  const t = S.fairy ? S.fairy.position : new THREE.Vector3();
+  const cp = Math.cos(S.camPitch), sp = Math.sin(S.camPitch);
+  camera.position.set(
+    t.x + S.camDist * cp * Math.sin(S.camYaw),
+    t.y + 0.55 + S.camDist * sp,
+    t.z + S.camDist * cp * Math.cos(S.camYaw)
+  );
+  camera.lookAt(t.x, t.y + 0.45, t.z);
+}
+el.addEventListener('pointerdown', e=>{ S.drag = { x:e.clientX, y:e.clientY, moved:0, t0:performance.now(), x0:e.clientX }; });
+el.addEventListener('pointermove', e=>{
+  if (!S.drag) return;
+  const dx = e.clientX - S.drag.x, dy = e.clientY - S.drag.y;
+  S.drag.moved += Math.abs(dx) + Math.abs(dy);
+  S.camYaw -= dx * 0.006;
+  S.camPitch = THREE.MathUtils.clamp(S.camPitch + dy * 0.004, 0.08, 1.2);
+  S.drag.x = e.clientX; S.drag.y = e.clientY;
+});
+el.addEventListener('pointerup', e=>{
+  if (!S.drag) return;
+  // Tap (bukan geser) di mode AR = tempatkan/pindah peri
+  if (S.drag.moved < 8 && S.arSession && S.reticle.visible){
+    S.fairy.position.copy(S.reticle.position);
+    S.fairy.position.y = S.reticle.position.y;
+    S.groundY = S.reticle.position.y;
+    S.placed = true;
+    toast('Peri pindah ke sini ✨');
+  }
+  S.drag = null;
+});
+el.addEventListener('wheel', e=>{
+  S.camDist = THREE.MathUtils.clamp(S.camDist + e.deltaY * 0.002, 0.9, 6);
+}, { passive:true });
+
+// ---------- Panggil / sembunyikan peri ----------
+function summonFairy(){
+  if (!S.fairy || S.summoned) return;
+  S.summoned = true;
+  S.fairy.visible = true;
+  S.groundY = S.fairy.position.y;
+  S.popT = 0; // animasi muncul (scale 0 -> 1)
+  document.getElementById('hint').textContent = 'Bilang "joget" biar dia menari 💃 · "diam" buat berhenti · "come here" buat mendekat';
+  toast('Peri muncul! 🦋 Bilang "joget" biar dia menari.');
+  // Sapa: lambaikan tangan, terus berdiri idle
+  playWave();
+}
+function dismissFairy(){
+  if (!S.fairy || !S.summoned) return;
+  S.summoned = false;
+  S.fairy.visible = false;
+  stopDance();
+  stopIdle();
+  S.approach = null;
+  if (S.walkAction){ S.walkAction.stop(); S.walkAction = null; }
+  Music.stop();
+  document.getElementById('hint').textContent = 'Bilang: "hai peri" · "joget" · "i love you" · "come here" · "tepuk tangan" · "tidur" · "diam"';
+  toast('Peri sembunyi 🙈');
+}
+
+// ---------- Come here (mendekat ke kamera / ke lu) ----------
+function comeHere(){
+  if (!S.fairy || !S.summoned) { toast('Panggil peri dulu 🦋'); return; }
+  // Target: 0,5 m di depan kamera (di tanah), biar dia berhenti pas di depan lu
+  const cx = camera.position.x, cz = camera.position.z;
+  const fx = S.fairy.position.x, fz = S.fairy.position.z;
+  let dx = cx - fx, dz = cz - fz;
+  const dist = Math.hypot(dx, dz) || 1;
+  dx /= dist; dz /= dist;
+  const tx = cx - dx * 0.5, tz = cz - dz * 0.5;
+  S.approach = { x: tx, z: tz };
+  // Berhenti joget, jalan mendekat (Confident_Strut)
+  if (S.current){ S.current.fadeOut(0.3); S.current = null; }
+  Music.stop();
+  stopIdle();
+  const walkClip = S.clips['Confident_Strut'] || S.clips['Walking_Woman'];
+  if (walkClip){
+    if (S.walkAction) S.walkAction.stop();
+    S.walkAction = S.mixer.clipAction(walkClip);
+    S.walkAction.reset().setLoop(THREE.LoopRepeat).fadeIn(0.3).play();
+  }
+  toast('Peri mendekat! 📍');
+}
+
+// ---------- START ----------
+startBtn.onclick = ()=>{
+  S.started = true;
+  document.getElementById('title').style.display = 'none';
+  document.getElementById('hud').classList.add('on');
+  // Peri mulai sembunyi — baru muncul pas dipanggil
+  if (S.fairy) S.fairy.visible = false;
+  // Mic langsung nyala otomatis — ga ada tombol, cukup ngomong
+  startListening();
+  toast('Cari peri di kamarmu… bilang "peri" 🦋');
+};
+
+// ---------- WebXR AR (masuk/keluar lewat suara) ----------
+async function enterAr(){
+  if (S.arSession){ toast('Udah di mode AR ✨'); return; }
+  if (!('xr' in navigator)){ toast('📱 AR tidak didukung di browser ini'); return; }
+  try {
+    S.arSupported = await navigator.xr.isSessionSupported('immersive-ar');
+  } catch(e){ S.arSupported = false; }
+  if (!S.arSupported){ toast('📱 AR tidak didukung di perangkat ini'); return; }
+  try {
+    const session = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures:['hit-test'],
+      optionalFeatures:['dom-overlay'],
+      domOverlay:{ root: document.getElementById('hud') },
+    });
+    await renderer.xr.setSession(session);
+    S.arSession = session;
+    S.placed = false;
+    ground.visible = false; ring.visible = false;
+    document.getElementById('hint').textContent = 'Arahkan ke lantai · Ketuk layar untuk menempatkan peri · Bilang "keluar AR" buat kembali';
+    session.addEventListener('end', ()=>{
+      S.arSession = null; S.hitSource = null;
+      ground.visible = true; ring.visible = true; reticle.visible = false;
+      document.getElementById('hint').textContent = 'Bilang: "hai peri" · "joget" · "i love you" · "come here" · "tepuk tangan" · "tidur" · "diam"';
+      updateCamera();
+    });
+    // Hit-test source from viewer space
+    const viewerSpace = await session.requestReferenceSpace('viewer');
+    S.hitSource = await session.requestHitTestSource({ space: viewerSpace });
+    toast('AR aktif! Arahkan kamera ke lantai ✨');
+  } catch(err){
+    console.error(err);
+    toast('Gagal masuk AR: ' + (err && err.message ? err.message : err));
+  }
+}
+function endAr(){ if (S.arSession) S.arSession.end(); else toast('Lagi ga di mode AR'); }
+
+// ---------- Suara peri (TTS, cewek imut) ----------
+let fairyVoiceId = null, fairyVoiceEn = null;
+function pickVoiceFor(langPrefix){
+  if (!('speechSynthesis' in window)) return null;
+  const vs = speechSynthesis.getVoices();
+  const match = vs.filter(v => v.lang && v.lang.toLowerCase().startsWith(langPrefix));
+  if (!match.length) return null;
+  // Utamakan suara cewek (Google Bahasa Indonesia / Google US English itu cewek)
+  return match.find(v => /female|google/i.test(v.name)) || match[0];
+}
+function refreshVoices(){
+  fairyVoiceId = pickVoiceFor('id');
+  fairyVoiceEn = pickVoiceFor('en');
+}
+if ('speechSynthesis' in window){
+  // Suara dimuat async — siapkan begitu tersedia
+  speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+  refreshVoices();
+}
+function speak(text, opts={}){
+  if (!('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const lang = opts.lang || 'id-ID';
+    u.lang = lang;
+    const v = lang.toLowerCase().startsWith('en') ? (fairyVoiceEn || pickVoiceFor('en')) : (fairyVoiceId || pickVoiceFor('id'));
+    if (v) u.voice = v;
+    u.pitch = opts.pitch ?? 1.3; // nada lebih tinggi = terdengar lebih muda & imut
+    u.rate = opts.rate ?? 1.05;
+    u.volume = 1;
+    if (opts.onDone) u.onend = opts.onDone;
+    speechSynthesis.speak(u);
+  } catch(e){ console.warn('TTS gagal', e); }
+}
+
+// ---------- Voice control (Bahasa Indonesia) — mic nyala otomatis, tanpa tombol ----------
+const voiceStatus = document.getElementById('voice-status');
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+// Kata kunci nama tarian -> nama klip (biar bisa bilang "hip hop", "boom", dll)
+const DANCE_KEYWORDS = [
+  ['superlove', 'Superlove_Pop_Dance'], ['shake', 'Shake_It_Off_Dance'],
+  ['joyful', 'Joyful_Dance_with_Hand_Sway'], ['all night', 'All_Night_Dance'],
+  ['boom', 'Boom_Dance'], ['breakdance', 'Breakdance_1990'],
+  ['hip hop', 'Hip_Hop_Dance_4'], ['funny', 'FunnyDancing_02'],
+];
+if (!SR){
+  voiceStatus.textContent = '🎙️ Perintah suara tidak didukung di browser ini';
+} else {
+  const rec = new SR();
+  rec.lang = 'id-ID';
+  rec.continuous = true;
+  rec.interimResults = false;
+  S.voice = rec;
+  rec.onresult = (ev)=>{
+    const last = ev.results[ev.results.length - 1];
+    if (!last.isFinal) return;
+    const said = last[0].transcript.trim().toLowerCase();
+    voiceStatus.textContent = '🎙️ "' + said + '"';
+    if (said.includes('masuk ar') || said.includes('masuk a r') || said === 'ar' || said.includes('mode ar')){
+      enterAr();
+    } else if (said.includes('keluar ar') || said.includes('keluar a r') || said.includes('tutup ar')){
+      endAr();
+    } else if (said.includes('musik mati') || said.includes('matikan musik') || said.includes('musik off')){
+      if (!Music.muted){ Music.toggleMute(); }
+      toast('Musik dimatikan 🔇');
+    } else if (said.includes('musik nyala') || said.includes('nyalakan musik') || said.includes('musik on') || said.includes('musik hidup')){
+      if (Music.muted){ Music.toggleMute(); }
+      toast('Musik nyala 🎵');
+    } else if (said.includes('peri') || said.includes('fairy') || said.includes('hai')){
+      const wasHidden = !S.summoned;
+      summonFairy();
+      if (wasHidden && S.summoned) speak('Hallo!');
+    } else if (said.includes('pergi') || said.includes('sembunyi') || said.includes('hilang')){
+      const wasShown = S.summoned;
+      dismissFairy();
+      if (wasShown) speak('Dadah!');
+    } else if (said.includes('tepuk tangan') || said.includes('tepuk') || said.includes('clap')){
+      playClap();
+    } else if (said.includes('tidur') || said.includes('sleep') || said.includes('bobo')){
+      speak('Goodbye!', { lang:'en-US', pitch:1.2, rate:0.95 });
+      playSleep();
+    } else if (said.includes('bangun')){
+      wakeUp();
+    } else if (said.includes('i love you') || said.includes('love you') || said.includes('aku cinta kamu') || said.includes('aku sayang kamu')){
+      speak('Love you toooo!', { lang:'en-US', pitch:1.15, rate:0.9 });
+      toast('💕');
+    } else if (said.includes('diam') || said.includes('berhenti') || said.includes('stop')){
+      stopDance(); toast('Peri diam 💤');
+    } else if (said.includes('come here') || said.includes('kemari') || said.includes('mendekat') || said.includes('sini') || said.includes('dekat')){
+      comeHere();
+    } else if (said.includes('joget') || said.includes('tari') || said.includes('dance') || said.includes('nari')){
+      // Dia manggil musik dulu (nada panjang), baru musik nyala + dia joget
+      const named = DANCE_KEYWORDS.find(([kw])=>said.includes(kw));
+      const danceName = named ? named[1] : (S.lastDance || 'Hip_Hop_Dance_4');
+      speak('Musiiiiik!', { rate:0.75 });
+      setTimeout(()=>playDance(danceName), 1200);
+      toast('🎵 Musiiiiik!');
+    } else {
+      voiceStatus.textContent = '🎙️ "' + said + '" — coba "peri", "joget", atau "diam"';
+    }
+  };
+  rec.onerror = (ev)=>{
+    voiceStatus.textContent = '🎙️ mic error: ' + (ev.error || 'mic');
+    if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed'){
+      S.listening = false;
+      voiceStatus.textContent = '🎙️ Izinkan akses mic di browser biar peri bisa dengerin lu';
+      return;
+    }
+    stopListening();
+  };
+  rec.onend = ()=>{ if (S.listening) { try { rec.start(); } catch(e){} } };
+}
+function startListening(){
+  if (!S.voice) return;
+  try {
+    S.voice.start();
+    S.listening = true;
+    voiceStatus.textContent = '🎙️ Mendengarkan… bilang "peri"';
+  } catch(e){ voiceStatus.textContent = '🎙️ mic gagal dibuka'; }
+}
+function stopListening(){
+  if (S.voice) { try { S.voice.stop(); } catch(e){} }
+  S.listening = false;
+}
+
+// ---------- Render loop ----------
+const clock = new THREE.Clock();
+renderer.setAnimationLoop((t, frame)=>{
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (S.mixer) S.mixer.update(dt);
+  // Peri selalu menoleh ke kamera (nengok ke kamu yang manggil)
+  if (S.fairy && S.fairy.visible && S.summoned){
+    const dx = camera.position.x - S.fairy.position.x;
+    const dz = camera.position.z - S.fairy.position.z;
+    const targetYaw = Math.atan2(dx, dz);
+    let diff = targetYaw - S.fairy.rotation.y;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    S.fairy.rotation.y += diff * Math.min(1, dt * 6);
+  }
+  // Animasi muncul (pop-in) + goyangan halus mengikuti beat
+  if (S.fairy && S.fairy.visible){
+    if (S.popT < 1) S.popT = Math.min(1, S.popT + dt * 2.2);
+    const ease = 1 - Math.pow(1 - S.popT, 3); // ease-out cubic
+    const shimmer = S.current ? 1 + Math.sin(t * 0.004) * 0.012 : 1;
+    const s = Math.max(0.001, ease * shimmer);
+    S.fairy.scale.set(s, s, s);
+    // Idle pakai animasi Idle_4 (bukan bob prosedural lagi)
+    if (S.summoned && !S.current && !S.walkAction){
+      S.fairy.position.y = S.groundY;
+      playIdle();
+    } else if (S.current || S.walkAction){
+      S.fairy.position.y = S.groundY;
+    }
+  }
+  // Come here: jalan mendekat ke kamera sampai 0,5 m, lalu berhenti + idle
+  if (S.approach && S.fairy && S.fairy.visible){
+    const dx = S.approach.x - S.fairy.position.x;
+    const dz = S.approach.z - S.fairy.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.1){
+      S.approach = null;
+      if (S.walkAction){ S.walkAction.fadeOut(0.3); S.walkAction = null; }
+      playIdle();
+      speak("Yes, I'm here!", { lang:'en-US', pitch:1.3, rate:1.05 });
+      toast('Peri udah di depan lu! 🦋');
+    } else {
+      const step = Math.min(dist, 1.0 * dt); // 1,0 m/detik — peri terbang cepat ke lu
+      S.fairy.position.x += (dx / dist) * step;
+      S.fairy.position.z += (dz / dist) * step;
+      S.groundY = S.fairy.position.y;
+    }
+  }
+  // AR hit-test reticle
+  if (S.arSession && frame && S.hitSource){
+    const refSpace = renderer.xr.getReferenceSpace();
+    const hits = frame.getHitTestResults(S.hitSource);
+    if (hits.length > 0){
+      const pose = hits[0].getPose(refSpace);
+      reticle.visible = true;
+      reticle.position.set(pose.transform.position.x, pose.transform.position.y, pose.transform.position.z);
+      if (!S.placed && S.fairy){
+        S.fairy.position.copy(reticle.position);
+        S.fairy.position.y = reticle.position.y;
+      }
+    } else {
+      reticle.visible = false;
+    }
+  }
+  updateCamera();
+  renderer.render(scene, camera);
+});
+
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// Expose for debugging / tests
+window.__fairy = { S, playDance, stopDance, summonFairy, dismissFairy, comeHere, enterAr, endAr, startListening, speak, playWave, playIdle, playClap, playSleep, wakeUp, Music, DANCE_STYLE };
+</script>
+</body>
+</html>
