@@ -516,6 +516,9 @@ async function enterAr(){
       optionalFeatures:['dom-overlay'],
       domOverlay:{ root: document.getElementById('hud') },
     });
+    // PENTING: three.js default reference space itu 'local-floor' — HP lu ga dukung itu.
+    // Contoh resmi three.js (ARButton) selalu set ke 'local' dulu sebelum setSession.
+    renderer.xr.setReferenceSpaceType('local');
     await renderer.xr.setSession(session);
     S.arSession = session;
     S.placed = false;
