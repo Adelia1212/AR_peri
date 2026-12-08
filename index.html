@@ -150,7 +150,7 @@ const Music = {
     if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
-    this.master.gain.value = 0.5;
+    this.master.gain.value = 1.0; // musik kenceng
     this.master.connect(this.ctx.destination);
     const len = this.ctx.sampleRate * 0.2;
     this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -182,7 +182,7 @@ const Music = {
     const i = this.step % 16;
     const bass = st.bass[i], lead = st.lead[i];
     if (bass) this.tone(bass, t, stepDur*1.8, 'sine', 0.5);
-    if (lead) this.tone(lead, t, stepDur*0.9, 'triangle', 0.22);
+    if (lead) this.tone(lead, t, stepDur*0.9, 'triangle', 0.32);
     if (st.kick[i]){
       const o = this.ctx.createOscillator(), g = this.ctx.createGain();
       o.type = 'sine';
@@ -214,7 +214,7 @@ const Music = {
   stop(){ if (this.timer){ clearTimeout(this.timer); this.timer = null; } },
   toggleMute(){
     this.muted = !this.muted;
-    if (this.master) this.master.gain.value = this.muted ? 0 : 0.5;
+    if (this.master) this.master.gain.value = this.muted ? 0 : 1.0;
     return this.muted;
   },
 };
