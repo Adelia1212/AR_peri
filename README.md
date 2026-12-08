@@ -1,6 +1,6 @@
 # 🦋 AR Peri — Butterfly Fairy AR
 
-Voice-controlled AR butterfly fairy. She appears in your real room through your phone camera — talk to her, she dances, waves, talks & comes to you.
+Five voice-controlled AR butterfly fairies scattered around your real room. Find them by looking around with your phone camera, then talk to them — they dance, wave, talk & come to you.
 
 Built with **Meshy** for the **Z-Axis Awards (XR track)**.
 
@@ -10,40 +10,50 @@ Open on your phone (WebXR AR capable):
 
 **https://adelia1212.github.io/AR_peri/**
 
-1. Tap **START** and allow microphone access.
-2. Say **"hai peri"** — she appears, waves and says *"Hallo!"*
-3. Talk to her — no buttons after START, just your voice.
+1. Tap **START** — the camera opens directly in AR (no need to say "masuk AR"). Allow microphone access.
+2. **Find the fairies** — 5 fairies are hidden around you. Turn your phone slowly to search for them. Hints guide you: ❄️ Cold / 🌡️ Warm / 🔥 Almost there, plus a counter (e.g. 2/5).
+3. When your camera points at one, she appears with a pop-in, waves and says *"Hi! You found me!"*
+4. Talk to them — no buttons after START, just your voice.
+
+## How the fairies appear
+
+- **5 fairies, 1 meter tall**, scattered in all directions (2–3.5 m away).
+- Each appears at a random spot: sometimes standing on the floor, sometimes hovering — never higher than 170 cm.
+- When you move the camera far away, unfound fairies move to new random spots near you, so there's always one to find — never stuck at one fixed point.
+- If a fairy appears too close (< 1.2 m), she smoothly floats backward to a comfortable 1.8 m.
+- Saying **"peri"** reveals all of them at once (wherever they are).
 
 ## Voice commands
 
-| Say | She does |
+| Say | They do |
 |---|---|
-| Hai / hallo / hai peri | Appears, waves, says "Hallo!" |
-| Joget / dance / please dance | Says "Musiiiiik!" then dances + music |
-| Joget boom / hip hop / superlove / shake / joyful / all night / funny | Plays that dance directly |
-| Stop / diam | Stops dancing + music |
-| Come here / kemari / mendekat | Flies to 0.5 m in front of you, says "Yes, I'm here!" |
-| I love you / aku cinta kamu | Says "Love you toooo!" |
-| Tepuk tangan / clap | Claps |
-| Tidur / sleep | Says "Goodbye!" then sleeps |
-| Bangun | Wakes up |
-| Pergi / sembunyi | Hides, says "Dadah!" |
+| Hai / hallo / hai peri | All appear, wave, say "Haloooooo!" (long, soft) |
+| Joget / dance / please dance | Say "Musiiiiik!" then dance + Hip Hop music |
+| Joget boom / hip hop / superlove / shake / joyful / all night / funny | Play that dance directly |
+| Stop / diam | Stop dancing + music immediately |
+| Come here / kemari / mendekat | Fly to 0.5 m in front of you, say "Yes, I'm here!" |
+| I love you / aku cinta kamu | Say "Love you toooo!" |
+| Tepuk tangan / clap | Clap |
+| Tidur / sleep | Say "Goodbye!" then sleep |
+| Bangun | Wake up |
+| Pergi / sembunyi | Hide, say "Dadah!" |
 | Masuk AR / keluar AR | Enter / exit AR |
 | Musik mati / musik nyala | Mute / unmute music |
 
-She always turns to face you (nengok). In AR, tap the floor to move her.
+They always turn to face you (nengok). Commands respond instantly (interim speech recognition). All spoken replies use the same cute young-girl voice.
 
 ## How it works
 
-- **Fairy model:** generated + rigged in Meshy (Korean fairy, butterfly wings, 18 animations, 0.5 m tall), `fairy-rigged.glb`.
-- **AR:** Three.js + WebXR (`immersive-ar`, hit-test placement).
-- **Voice:** Web Speech Recognition (id-ID) + Speech Synthesis (cute girl voice).
-- **Music:** original WebAudio Hip Hop loop (no copyrighted songs).
+- **Fairy model:** generated + rigged in Meshy (Korean fairy, butterfly wings, 18 animations, 1 m tall), `fairy-rigged.glb`. Cloned 5× with `SkeletonUtils`.
+- **AR:** Three.js + WebXR (`immersive-ar`, reference space `local`). Camera opens directly on START.
+- **Voice:** Web Speech Recognition (id-ID, interim results for instant response) + Speech Synthesis (cute girl voice, pitch 1.7).
+- **Music:** original WebAudio Hip Hop loop for all dances (no copyrighted songs).
 
 ## Files
 
 - `index.html` — the whole experience (single file)
 - `three.module.js`, `GLTFLoader.js`, `BufferGeometryUtils.js` — Three.js r160 (local, no CDN)
+- `SkeletonUtils.js` — Three.js r160 skeleton clone utility
 - `fairy-rigged.glb` — the fairy (23.5 MB, 18 animations)
 
 ## License
