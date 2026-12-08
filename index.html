@@ -522,9 +522,18 @@ async function enterAr(){
       document.getElementById('hint').textContent = 'Bilang: "hai peri" · "joget" · "i love you" · "come here" · "tepuk tangan" · "tidur" · "diam"';
       updateCamera();
     });
-    // Hit-test source from viewer space
-    const viewerSpace = await session.requestReferenceSpace('viewer');
-    S.hitSource = await session.requestHitTestSource({ space: viewerSpace });
+    // Hit-test source: coba 'viewer' dulu, kalau HP ga dukung, pakai reference space renderer ('local')
+    // (beberapa HP ga dukung 'viewer' — kalau gagal, AR tetep jalan, cuma tanpa hit-test)
+    try {
+      const viewerSpace = await session.requestReferenceSpace('viewer');
+      S.hitSource = await session.requestHitTestSource({ space: viewerSpace });
+    } catch(e) {
+      console.warn('viewer space tidak didukung, pakai local:', e);
+      try {
+        const localSpace = renderer.xr.getReferenceSpace();
+        if (localSpace) S.hitSource = await session.requestHitTestSource({ space: localSpace });
+      } catch(e2) { console.warn('hit-test tidak tersedia:', e2); }
+    }
     toast('AR aktif! Arahkan kamera ke lantai ✨');
   } catch(err){
     console.error(err);
