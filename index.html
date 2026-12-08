@@ -106,10 +106,14 @@ import { clone as cloneSkinned } from './SkeletonUtils.js';
 
 // ---------- State ----------
 const FAIRY_COUNT = 5;
+// Model peri tingginya 0,5 m — diskala 3,4x biar setara manusia 170 cm
+const FAIRY_SCALE = 3.4;
+// Lantai di AR ('local'): HP dipegang ~1,3 m di atas lantai, jadi lantai ada di y ≈ -1,3
+const FLOOR_Y = -1.3;
 const S = {
   started:false, fairies:[], lastDance:'Hip_Hop_Dance_4',
   arSupported:false, arSession:null, hitSource:null, hitSpace:null,
-  placed:false, reticle:null, camYaw:0.6, camPitch:0.32, camDist:2.6,
+  placed:false, reticle:null, camYaw:0.6, camPitch:0.32, camDist:4.2,
   drag:null, voice:null, listening:false,
   searchMode:false, foundCount:0, hereSpoken:false,
 };
@@ -424,7 +428,7 @@ function wakeUp(){
 const el = renderer.domElement;
 function updateCamera(){
   if (S.arSession) return;
-  const tx=0, ty=0.45, tz=0;
+  const tx=0, ty=0.85, tz=0; // tengah badan peri 170 cm
   const cp = Math.cos(S.camPitch), sp = Math.sin(S.camPitch);
   camera.position.set(
     tx + S.camDist * cp * Math.sin(S.camYaw),
@@ -533,8 +537,9 @@ function placeFairiesForSearch(){
   S.fairies.forEach((f,i)=>{
     const ang = (i / S.fairies.length) * Math.PI * 2 + Math.random()*0.6;
     const dist = 2 + Math.random()*1.5; // 2–3,5 m
-    f.group.position.set(Math.sin(ang)*dist, 0.6+Math.random()*0.6, -Math.cos(ang)*dist);
-    f.groundY = f.group.position.y;
+    // Kaki di lantai (FLOOR_Y), badan setinggi manusia 170 cm — ga melayang lagi
+    f.group.position.set(Math.sin(ang)*dist, FLOOR_Y, -Math.cos(ang)*dist);
+    f.groundY = FLOOR_Y;
     f.group.visible = false;
     f.found = false; f.summoned = false;
     f.popT = 0;
@@ -695,8 +700,8 @@ if (!SR){
     else if (said.includes('come here') || said.includes('kemari') || said.includes('mendekat') || said.includes('sini') || said.includes('dekat')) cmd = 'comehere';
     else if (said.includes('joget') || said.includes('tari') || said.includes('dance') || said.includes('nari')) cmd = 'dance';
     if (!cmd) return false;
-    // Interim (belum final) cuma buat "stop" — biar langsung berhenti. Perintah lain nunggu final biar ga salah tangkap.
-    if (!isFinal && cmd !== 'stop') return false;
+    // Semua perintah direspons langsung dari hasil sementara (interim) biar nurut seketika.
+    // Debounce di bawah cegah eksekusi dobel (interim + final dari ucapan yang sama).
     // Debounce: perintah yang sama jangan dieksekusi 2x dalam 1,5 detik
     const now = Date.now();
     if (cmd === lastCmd && now - lastCmdTime < 1500) return false;
@@ -718,7 +723,7 @@ if (!SR){
       const named = DANCE_KEYWORDS.find(([kw])=>said.includes(kw));
       const danceName = named ? named[1] : (S.lastDance || 'Hip_Hop_Dance_4');
       speak('Musiiiiik!', { rate:0.75 });
-      setTimeout(()=>playDance(danceName), 1200);
+      setTimeout(()=>playDance(danceName), 500);
       toast('🎵 Musiiiiik!');
     }
     return true;
@@ -774,12 +779,12 @@ renderer.setAnimationLoop((t, frame)=>{
       while (diff < -Math.PI) diff += Math.PI * 2;
       f.group.rotation.y += diff * Math.min(1, dt * 6);
     }
-    // Pop-in + goyangan halus
+    // Pop-in + goyangan halus (skala akhir = FAIRY_SCALE biar setinggi manusia 170 cm)
     if (f.group.visible){
       if (f.popT < 1) f.popT = Math.min(1, f.popT + dt * 2.2);
       const ease = 1 - Math.pow(1 - f.popT, 3);
       const shimmer = f.current ? 1 + Math.sin(t * 0.004) * 0.012 : 1;
-      const s = Math.max(0.001, ease * shimmer);
+      const s = Math.max(0.001, ease * shimmer) * FAIRY_SCALE;
       f.group.scale.set(s, s, s);
       if (f.summoned && !f.current && !f.walkAction){
         f.group.position.y = f.groundY;
