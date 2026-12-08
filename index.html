@@ -689,8 +689,8 @@ function speak(text, opts={}){
       u.lang = lang;
       const v = lang.toLowerCase().startsWith('en') ? (fairyVoiceEn || pickVoiceFor('en')) : (fairyVoiceId || pickVoiceFor('id'));
       if (v) u.voice = v;
-      u.pitch = opts.pitch ?? 1.3;
-      u.rate = opts.rate ?? 1.05;
+      u.pitch = opts.pitch ?? 1.7; // nada tinggi = cewek muda, imut, ga terlalu dewasa
+      u.rate = opts.rate ?? 1.1; // agak cepat = ceria & muda
       u.volume = 1;
       if (opts.onDone) u.onend = opts.onDone;
       speechSynthesis.speak(u);
@@ -753,18 +753,18 @@ if (!SR){
     else if (cmd === 'endAr') endAr();
     else if (cmd === 'musikMati'){ if (!Music.muted){ Music.toggleMute(); } toast('Musik dimatikan 🔇'); }
     else if (cmd === 'musikNyala'){ if (Music.muted){ Music.toggleMute(); } toast('Musik nyala 🎵'); }
-    else if (cmd === 'summon'){ const wasHidden = !activeFairies().length; summonAll(); if (wasHidden) speak('Hallo!'); }
+    else if (cmd === 'summon'){ const wasHidden = !activeFairies().length; summonAll(); if (wasHidden) speak('Haloooooo!', { pitch:1.7, rate:0.7 }); }
     else if (cmd === 'dismiss'){ const wasShown = activeFairies().length > 0; dismissFairy(); if (wasShown) speak('Dadah!'); }
     else if (cmd === 'clap') playClap();
-    else if (cmd === 'sleep'){ speak('Goodbye!', { lang:'en-US', pitch:1.2, rate:0.95 }); playSleep(); }
+    else if (cmd === 'sleep'){ speak('Goodbye!', { lang:'en-US', pitch:1.6, rate:0.95 }); playSleep(); }
     else if (cmd === 'wake') wakeUp();
-    else if (cmd === 'loveyou'){ speak('Love you toooo!', { lang:'en-US', pitch:1.15, rate:0.9 }); toast('💕'); }
+    else if (cmd === 'loveyou'){ speak('Love you toooo!', { lang:'en-US', pitch:1.6, rate:0.9 }); toast('💕'); }
     else if (cmd === 'stop'){ stopDance(); toast('Para peri diam 💤'); }
     else if (cmd === 'comehere') comeHere();
     else if (cmd === 'dance'){
       const named = DANCE_KEYWORDS.find(([kw])=>said.includes(kw));
       const danceName = named ? named[1] : (S.lastDance || 'Hip_Hop_Dance_4');
-      speak('Musiiiiik!', { rate:0.75 });
+      speak('Musiiiiik!', { pitch:1.7, rate:0.75 });
       setTimeout(()=>playDance(danceName), 500);
       toast('🎵 Musiiiiik!');
     }
@@ -862,7 +862,7 @@ renderer.setAnimationLoop((t, frame)=>{
         playIdleFor(f);
         if (!S.hereSpoken){
           S.hereSpoken = true;
-          speak("Yes, I'm here!", { lang:'en-US', pitch:1.3, rate:1.05 });
+          speak("Yes, I'm here!", { lang:'en-US', pitch:1.7, rate:1.05 });
           toast('Para peri udah di depan lu! 🦋');
         }
       } else {
