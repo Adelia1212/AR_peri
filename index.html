@@ -491,6 +491,8 @@ startBtn.onclick = ()=>{
   if (S.fairy) S.fairy.visible = false;
   // Mic langsung nyala otomatis — ga ada tombol, cukup ngomong
   startListening();
+  // Kamera AR langsung buka pas START (tap = gesture, jadi session diizinkan)
+  enterAr();
   toast('Cari peri di kamarmu… bilang "peri" 🦋');
 };
 
@@ -499,10 +501,8 @@ async function enterAr(){
   if (S.arSession){ toast('Udah di mode AR ✨'); return; }
   if (!('xr' in navigator)){ toast('📱 AR tidak didukung di browser ini'); return; }
   try {
-    S.arSupported = await navigator.xr.isSessionSupported('immersive-ar');
-  } catch(e){ S.arSupported = false; }
-  if (!S.arSupported){ toast('📱 AR tidak didukung di perangkat ini'); return; }
-  try {
+    // Langsung minta session — harus dipanggil dari gesture (tap START),
+    // jadi jangan ada await sebelum requestSession di sini.
     const session = await navigator.xr.requestSession('immersive-ar', {
       requiredFeatures:['hit-test'],
       optionalFeatures:['dom-overlay'],
