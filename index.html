@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>FAIRY AR — Peri Kupu-Kupu Menari | Meshy Z-Axis Awards</title>
+<title>FAIRY AR — Butterfly Fairies | Meshy Z-Axis Awards</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { width:100%; height:100%; overflow:hidden; background:#1a0b2e; font-family:'Segoe UI', system-ui, -apple-system, sans-serif; }
@@ -38,33 +38,12 @@
   #load-fill { height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg,#ffb3e6,#8fd8ff); transition:width .2s; }
   #load-text { margin-top:8px; font-size:13px; color:#e6d9ff; }
 
-  /* ---------- HUD (after START) ---------- */
+  /* ---------- HUD (after START) — disembunyiin biar AR bersih, cuma kamera + peri ---------- */
   #hud { position:fixed; inset:0; z-index:5; pointer-events:none; display:none; }
   #hud.on { display:block; }
-  #hud-top {
-    position:absolute; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:flex-start;
-    padding:12px 14px;
-  }
-  #hud-title { color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.6); }
-  #hud-title b { font-size:17px; letter-spacing:.12em; }
-  #hud-title span { display:block; font-size:12px; opacity:.85; margin-top:2px; }
-  #listen-ind {
-    display:flex; align-items:center; gap:8px;
-    color:#fff; font-size:14px; font-weight:600; text-shadow:0 1px 6px rgba(0,0,0,.7);
-    background:rgba(42,10,74,.55); border:1.5px solid rgba(255,255,255,.55);
-    padding:9px 15px; border-radius:999px;
-  }
-  #listen-dot { width:10px; height:10px; border-radius:50%; background:#ff5d8f; animation:pulse 1.2s infinite; }
-  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(255,93,143,.6)} 100%{box-shadow:0 0 0 10px rgba(255,93,143,0)} }
-  #voice-status {
-    position:absolute; top:74px; right:14px; max-width:260px; text-align:right;
-    color:#fff; font-size:13px; text-shadow:0 1px 6px rgba(0,0,0,.7); min-height:18px;
-  }
-  #hint {
-    position:absolute; left:50%; bottom:28px; transform:translateX(-50%);
-    color:#fff; font-size:13px; text-align:center; text-shadow:0 1px 8px rgba(0,0,0,.75);
-    background:rgba(0,0,0,.32); padding:9px 16px; border-radius:14px; max-width:92vw; line-height:1.6;
-  }
+  #hud-top { display:none; }
+  #voice-status { display:none; }
+  #hint { display:none; }
   #toast {
     position:absolute; left:50%; top:38%; transform:translate(-50%,-50%);
     background:rgba(0,0,0,.65); color:#fff; padding:12px 20px; border-radius:14px;
@@ -80,22 +59,22 @@
 
 <div id="title">
   <h1>FAIRY AR</h1>
-  <h2>🦋 Peri Kupu-Kupu Menari di Duniamu</h2>
-  <p class="tag">Banyak peri kecil bersayap kupu-kupu tersebar di sekitarmu lewat kamera HP. Cari mereka, terus ajak menari! Ga ada tombol — cukup ngomong: "joget", "diam", "come here".</p>
-  <button id="start-btn" disabled>⏳ Memuat peri…</button>
+  <h2>🦋 Butterfly Fairies Dancing in Your World</h2>
+  <p class="tag">Five little butterfly-winged fairies are scattered around you through your phone camera. Find them, then ask them to dance! No buttons — just talk: "dance", "stop", "come here".</p>
+  <button id="start-btn" disabled>⏳ Loading fairies…</button>
   <div id="load-wrap">
     <div id="load-bar"><div id="load-fill"></div></div>
-    <div id="load-text">Mengunduh peri… 0%</div>
+    <div id="load-text">Downloading fairies… 0%</div>
   </div>
 </div>
 
 <div id="hud">
   <div id="hud-top">
-    <div id="hud-title"><b>FAIRY AR</b><span>Peri Kupu-Kupu · Meshy Z-Axis XR</span></div>
-    <div id="listen-ind"><span id="listen-dot"></span>🎙️ Mendengarkan…</div>
+    <div id="hud-title"><b>FAIRY AR</b><span>Butterfly Fairies · Meshy Z-Axis XR</span></div>
+    <div id="listen-ind"><span id="listen-dot"></span>🎙️ Listening…</div>
   </div>
   <div id="voice-status"></div>
-  <div id="hint">Bilang: "joget" · "i love you" · "come here" · "tepuk tangan" · "tidur" · "diam"</div>
+  <div id="hint">Say: "dance" · "i love you" · "come here" · "clap" · "sleep" · "stop"</div>
   <div id="toast"></div>
 </div>
 
@@ -327,19 +306,19 @@ loader.load('./fairy-rigged.glb', (gltf)=>{
   }
   arrangeFairiesCircle();
   loadFill.style.width = '100%';
-  loadText.textContent = 'Peri siap! ✨';
+  loadText.textContent = 'Fairies ready! ✨';
   startBtn.disabled = false;
-  startBtn.textContent = '▶ MULAI';
+  startBtn.textContent = '▶ START';
 }, (ev)=>{
   if (ev.total > 0){
     const p = Math.round(ev.loaded/ev.total*100);
     loadFill.style.width = p + '%';
-    loadText.textContent = 'Mengunduh peri… ' + p + '%';
+    loadText.textContent = 'Downloading fairies… ' + p + '%';
   } else if (ev.loaded > 0){
-    loadText.textContent = 'Mengunduh peri… ' + (ev.loaded/1048576).toFixed(1) + ' MB';
+    loadText.textContent = 'Downloading fairies… ' + (ev.loaded/1048576).toFixed(1) + ' MB';
   }
 }, (err)=>{
-  loadText.textContent = 'Gagal memuat peri. Periksa koneksi lalu muat ulang.';
+  loadText.textContent = 'Failed to load fairies. Check connection and reload.';
   console.error(err);
 });
 
@@ -413,7 +392,7 @@ function playClap(){
     f.current = clap;
   });
   Music.stop();
-  toast('Para peri tepuk tangan! 👏');
+  toast('Fairies clapping! 👏');
 }
 function playSleep(){
   const act = activeFairies();
@@ -430,7 +409,7 @@ function playSleep(){
     f.current = sl;
   });
   Music.stop();
-  toast('Para peri tidur… 😴 Bilang "bangun" buat bangunin');
+  toast('Fairies sleeping… 😴 Say "bangun" to wake them');
 }
 function wakeUp(){
   let woke = false;
@@ -441,7 +420,7 @@ function wakeUp(){
       woke = true;
     }
   });
-  if (woke) toast('Para peri bangun! 🦋');
+  if (woke) toast('Fairies awake! 🦋');
 }
 
 // ---------- Camera orbit (3D-view mode, PC + touch) ----------
@@ -483,8 +462,8 @@ function summonAll(){
   });
   S.searchMode = false;
   S.foundCount = S.fairies.length;
-  document.getElementById('hint').textContent = 'Bilang "joget" biar mereka menari 💃 · "diam" buat berhenti · "come here" buat mendekat';
-  toast('Para peri muncul! 🦋');
+  document.getElementById('hint').textContent = 'Say "dance" and they will dance 💃 · "stop" to stop · "come here" to come closer';
+  toast('Fairies appeared! 🦋');
   playWave();
 }
 function summonFairy(){ summonAll(); }
@@ -501,8 +480,8 @@ function dismissFairy(){
     if (f.walkAction){ f.walkAction.stop(); f.walkAction = null; }
   });
   Music.stop();
-  document.getElementById('hint').textContent = 'Bilang: "joget" · "i love you" · "come here" · "tepuk tangan" · "tidur" · "diam"';
-  toast('Para peri sembunyi 🙈');
+  document.getElementById('hint').textContent = 'Say: "dance" · "i love you" · "come here" · "clap" · "sleep" · "stop"';
+  toast('Fairies hidden 🙈');
 }
 function stopDanceFor(f){
   if (f.current){ f.current.fadeOut(0.3); f.current = null; }
@@ -511,7 +490,7 @@ function stopDanceFor(f){
 // ---------- Come here (mendekat ke kamera / ke lu) ----------
 function comeHere(){
   const act = activeFairies();
-  if (!act.length){ toast('Cari peri dulu 🔍'); return; }
+  if (!act.length){ toast('Find a fairy first 🔍'); return; }
   S.hereSpoken = false;
   act.forEach((f,i)=>{
     const cx = camera.position.x, cz = camera.position.z;
@@ -535,7 +514,7 @@ function comeHere(){
     }
   });
   Music.stop();
-  toast('Para peri mendekat! 📍');
+  toast('Fairies coming! 📍');
 }
 
 // ---------- START ----------
@@ -551,7 +530,7 @@ startBtn.onclick = async ()=>{
     }
   } catch(e) { console.warn('izin kamera gagal/ditolak:', e); }
   enterAr();
-  toast('Cari peri di kamarmu… putar HP-mu 🔍');
+  toast('Find the fairies in your room… turn your phone 🔍');
 };
 
 // ---------- Cari peri (mode search, AR) ----------
@@ -569,7 +548,7 @@ function placeFairiesForSearch(){
     f.popT = 0;
   });
   S.searchMode = true; S.foundCount = 0;
-  document.getElementById('hint').textContent = '🔍 Ada 5 peri di sekitarmu! Putar HP-mu pelan-pelan buat nyari mereka!';
+  document.getElementById('hint').textContent = '🔍 There are 5 fairies around you! Turn your phone slowly to find them!';
 }
 const _fwd = new THREE.Vector3(), _toFairy = new THREE.Vector3();
 function checkSearchFound(){
@@ -586,11 +565,11 @@ function checkSearchFound(){
       ensureComfortableDistance(f); // kalau kelewat dekat, dia mundur halus
       playWaveFor(f);
       speak('Hi! You found me!', { lang:'en-US', pitch:1.7, rate:1.1 });
-      toast(`Ketemu! 🦋 (${S.foundCount}/${S.fairies.length} peri)`);
+      toast(`Found! 🦋 (${S.foundCount}/${S.fairies.length} fairies)`);
       if (S.foundCount >= S.fairies.length){
         S.searchMode = false;
-        document.getElementById('hint').textContent = 'Bilang "joget" biar mereka menari 💃 · "diam" buat berhenti · "come here" buat mendekat';
-        toast('Semua peri ketemu! 🎉');
+        document.getElementById('hint').textContent = 'Say "dance" and they will dance 💃 · "stop" to stop · "come here" to come closer';
+        toast('All fairies found! 🎉');
       }
       return;
     }
@@ -606,9 +585,9 @@ function checkSearchFound(){
   }
   const hintEl = document.getElementById('hint');
   const c = `(${S.foundCount}/${S.fairies.length})`;
-  if (bestDot > 0.5) hintEl.textContent = `🔥 Hangat… hampir ketemu! ${c}`;
-  else if (bestDot > 0) hintEl.textContent = `🌡️ Agak hangat… putar lagi! ${c}`;
-  else hintEl.textContent = `❄️ Dingin… bukan di arah situ! ${c}`;
+  if (bestDot > 0.5) hintEl.textContent = `🔥 Warm… almost there! ${c}`;
+  else if (bestDot > 0) hintEl.textContent = `🌡️ Getting warm… turn again! ${c}`;
+  else hintEl.textContent = `❄️ Cold… not in that direction! ${c}`;
 }
 // Peri yang belum ketemu jangan mentok di 1 titik — kalau kamera pindah jauh,
 // dia pindah ke lokasi acak baru di dekat kamera, biar selalu ada dimana-mana.
@@ -630,8 +609,8 @@ function repositionFarFairies(){
 
 // ---------- WebXR AR ----------
 async function enterAr(){
-  if (S.arSession){ toast('Udah di mode AR ✨'); return; }
-  if (!('xr' in navigator)){ toast('📱 AR tidak didukung di browser ini'); return; }
+  if (S.arSession){ toast('Already in AR mode ✨'); return; }
+  if (!('xr' in navigator)){ toast('📱 AR not supported in this browser'); return; }
   try {
     const session = await navigator.xr.requestSession('immersive-ar', {
       requiredFeatures:['hit-test'],
@@ -644,24 +623,24 @@ async function enterAr(){
     S.placed = false;
     scene.background = null;
     ground.visible = false; ring.visible = false;
-    document.getElementById('hint').textContent = '🔍 Ada 5 peri di sekitarmu! Putar HP-mu pelan-pelan buat nyari mereka!';
+    document.getElementById('hint').textContent = '🔍 There are 5 fairies around you! Turn your phone slowly to find them!';
     session.addEventListener('end', ()=>{
       S.arSession = null; S.hitSource = null;
       S.searchMode = false;
       scene.background = new THREE.Color(0x1a0b2e);
       ground.visible = true; ring.visible = true; reticle.visible = false;
       arrangeFairiesCircle();
-      document.getElementById('hint').textContent = 'Bilang: "joget" · "i love you" · "come here" · "tepuk tangan" · "tidur" · "diam"';
+      document.getElementById('hint').textContent = 'Say: "dance" · "i love you" · "come here" · "clap" · "sleep" · "stop"';
       updateCamera();
     });
     placeFairiesForSearch();
-    toast('AR aktif! Cari 5 peri di sekitarmu 🔍');
+    toast('AR active! Find 5 fairies around you 🔍');
   } catch(err){
     console.error(err);
-    toast('Gagal masuk AR: ' + (err && err.message ? err.message : err));
+    toast('Failed to enter AR: ' + (err && err.message ? err.message : err));
   }
 }
-function endAr(){ if (S.arSession) S.arSession.end(); else toast('Lagi ga di mode AR'); }
+function endAr(){ if (S.arSession) S.arSession.end(); else toast('Not in AR mode'); }
 
 // ---------- Suara peri (TTS, cewek imut) ----------
 let fairyVoiceId = null, fairyVoiceEn = null;
@@ -716,7 +695,7 @@ const DANCE_KEYWORDS = [
   ['hip hop', 'Hip_Hop_Dance_4'], ['funny', 'FunnyDancing_02'],
 ];
 if (!SR){
-  voiceStatus.textContent = '🎙️ Perintah suara tidak didukung di browser ini';
+  voiceStatus.textContent = '🎙️ Voice commands not supported in this browser';
 } else {
   const rec = new SR();
   rec.lang = 'id-ID';
@@ -751,15 +730,15 @@ if (!SR){
     // Eksekusi
     if (cmd === 'enterAr') enterAr();
     else if (cmd === 'endAr') endAr();
-    else if (cmd === 'musikMati'){ if (!Music.muted){ Music.toggleMute(); } toast('Musik dimatikan 🔇'); }
-    else if (cmd === 'musikNyala'){ if (Music.muted){ Music.toggleMute(); } toast('Musik nyala 🎵'); }
+    else if (cmd === 'musikMati'){ if (!Music.muted){ Music.toggleMute(); } toast('Music off 🔇'); }
+    else if (cmd === 'musikNyala'){ if (Music.muted){ Music.toggleMute(); } toast('Music on 🎵'); }
     else if (cmd === 'summon'){ const wasHidden = !activeFairies().length; summonAll(); if (wasHidden) speak('Haloooooo!', { pitch:1.7, rate:0.7 }); }
     else if (cmd === 'dismiss'){ const wasShown = activeFairies().length > 0; dismissFairy(); if (wasShown) speak('Dadah!'); }
     else if (cmd === 'clap') playClap();
     else if (cmd === 'sleep'){ speak('Goodbye!', { lang:'en-US', pitch:1.7, rate:0.95 }); playSleep(); }
     else if (cmd === 'wake') wakeUp();
     else if (cmd === 'loveyou'){ speak('Love you toooo!', { lang:'en-US', pitch:1.7, rate:0.9 }); toast('💕'); }
-    else if (cmd === 'stop'){ stopDance(); toast('Para peri diam 💤'); }
+    else if (cmd === 'stop'){ stopDance(); toast('Fairies stopped 💤'); }
     else if (cmd === 'comehere') comeHere();
     else if (cmd === 'dance'){
       const named = DANCE_KEYWORDS.find(([kw])=>said.includes(kw));
@@ -777,14 +756,14 @@ if (!SR){
       if (!said) continue;
       voiceStatus.textContent = '🎙️ "' + said + '"' + (res.isFinal ? '' : ' …');
       const handled = handleCommand(said, res.isFinal);
-      if (!handled && res.isFinal) voiceStatus.textContent = '🎙️ "' + said + '" — coba "peri", "joget", atau "diam"';
+      if (!handled && res.isFinal) voiceStatus.textContent = '🎙️ "' + said + '" — try "peri", "joget", or "diam"';
     }
   };
   rec.onerror = (ev)=>{
     voiceStatus.textContent = '🎙️ mic error: ' + (ev.error || 'mic');
     if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed'){
       S.listening = false;
-      voiceStatus.textContent = '🎙️ Izinkan akses mic di browser biar peri bisa dengerin lu';
+      voiceStatus.textContent = '🎙️ Allow mic access so the fairies can hear you';
       return;
     }
     stopListening();
@@ -796,8 +775,8 @@ function startListening(){
   try {
     S.voice.start();
     S.listening = true;
-    voiceStatus.textContent = '🎙️ Mendengarkan… bilang "peri"';
-  } catch(e){ voiceStatus.textContent = '🎙️ mic gagal dibuka'; }
+    voiceStatus.textContent = '🎙️ Listening… say "peri"';
+  } catch(e){ voiceStatus.textContent = '🎙️ mic failed to open'; }
 }
 function stopListening(){
   if (S.voice) { try { S.voice.stop(); } catch(e){} }
@@ -863,7 +842,7 @@ renderer.setAnimationLoop((t, frame)=>{
         if (!S.hereSpoken){
           S.hereSpoken = true;
           speak("Yes, I'm here!", { lang:'en-US', pitch:1.7, rate:1.05 });
-          toast('Para peri udah di depan lu! 🦋');
+          toast('Fairies are in front of you! 🦋');
         }
       } else {
         const step = Math.min(dist, 1.0 * dt);
