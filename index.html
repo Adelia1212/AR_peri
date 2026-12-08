@@ -340,7 +340,7 @@ function playDance(name){
   if (S.started && !Music.timer) Music.start('hiphop');
 }
 function stopDance(){
-  activeFairies().forEach(f=>{ if (f.current){ f.current.fadeOut(0.3); f.current = null; } });
+  activeFairies().forEach(f=>{ if (f.current){ f.current.fadeOut(0.15); f.current = null; } });
   Music.stop();
   activeFairies().forEach(f=>playIdleFor(f));
 }
@@ -674,53 +674,63 @@ if (!SR){
   const rec = new SR();
   rec.lang = 'id-ID';
   rec.continuous = true;
-  rec.interimResults = false;
+  rec.interimResults = true; // hasil sementara biar "stop" langsung direspons (ga nunggu final)
   S.voice = rec;
-  rec.onresult = (ev)=>{
-    const last = ev.results[ev.results.length - 1];
-    if (!last.isFinal) return;
-    const said = last[0].transcript.trim().toLowerCase();
-    voiceStatus.textContent = '🎙️ "' + said + '"';
-    if (said.includes('masuk ar') || said.includes('masuk a r') || said === 'ar' || said.includes('mode ar')){
-      enterAr();
-    } else if (said.includes('keluar ar') || said.includes('keluar a r') || said.includes('tutup ar')){
-      endAr();
-    } else if (said.includes('musik mati') || said.includes('matikan musik') || said.includes('musik off')){
-      if (!Music.muted){ Music.toggleMute(); }
-      toast('Musik dimatikan 🔇');
-    } else if (said.includes('musik nyala') || said.includes('nyalakan musik') || said.includes('musik on') || said.includes('musik hidup')){
-      if (Music.muted){ Music.toggleMute(); }
-      toast('Musik nyala 🎵');
-    } else if (said.includes('peri') || said.includes('fairy') || said.includes('hai') || said.includes('halo') || said.includes('hallo')){
-      const wasHidden = !activeFairies().length;
-      summonAll();
-      if (wasHidden) speak('Hallo!');
-    } else if (said.includes('pergi') || said.includes('sembunyi') || said.includes('hilang')){
-      const wasShown = activeFairies().length > 0;
-      dismissFairy();
-      if (wasShown) speak('Dadah!');
-    } else if (said.includes('tepuk tangan') || said.includes('tepuk') || said.includes('clap')){
-      playClap();
-    } else if (said.includes('tidur') || said.includes('sleep') || said.includes('bobo')){
-      speak('Goodbye!', { lang:'en-US', pitch:1.2, rate:0.95 });
-      playSleep();
-    } else if (said.includes('bangun')){
-      wakeUp();
-    } else if (said.includes('i love you') || said.includes('love you') || said.includes('aku cinta kamu') || said.includes('aku sayang kamu')){
-      speak('Love you toooo!', { lang:'en-US', pitch:1.15, rate:0.9 });
-      toast('💕');
-    } else if (said.includes('diam') || said.includes('berhenti') || said.includes('stop')){
-      stopDance(); toast('Para peri diam 💤');
-    } else if (said.includes('come here') || said.includes('kemari') || said.includes('mendekat') || said.includes('sini') || said.includes('dekat')){
-      comeHere();
-    } else if (said.includes('joget') || said.includes('tari') || said.includes('dance') || said.includes('nari')){
+  // Cegah perintah yang sama dieksekusi 2x (interim + final dari ucapan yang sama)
+  let lastCmd = '', lastCmdTime = 0;
+  function handleCommand(said, isFinal){
+    // Tentukan perintah dari kata yang diucapin
+    let cmd = null;
+    if (said.includes('masuk ar') || said.includes('masuk a r') || said === 'ar' || said.includes('mode ar')) cmd = 'enterAr';
+    else if (said.includes('keluar ar') || said.includes('keluar a r') || said.includes('tutup ar')) cmd = 'endAr';
+    else if (said.includes('musik mati') || said.includes('matikan musik') || said.includes('musik off')) cmd = 'musikMati';
+    else if (said.includes('musik nyala') || said.includes('nyalakan musik') || said.includes('musik on') || said.includes('musik hidup')) cmd = 'musikNyala';
+    else if (said.includes('peri') || said.includes('fairy') || said.includes('hai') || said.includes('halo') || said.includes('hallo')) cmd = 'summon';
+    else if (said.includes('pergi') || said.includes('sembunyi') || said.includes('hilang')) cmd = 'dismiss';
+    else if (said.includes('tepuk tangan') || said.includes('tepuk') || said.includes('clap')) cmd = 'clap';
+    else if (said.includes('tidur') || said.includes('sleep') || said.includes('bobo')) cmd = 'sleep';
+    else if (said.includes('bangun')) cmd = 'wake';
+    else if (said.includes('i love you') || said.includes('love you') || said.includes('aku cinta kamu') || said.includes('aku sayang kamu')) cmd = 'loveyou';
+    else if (said.includes('diam') || said.includes('berhenti') || said.includes('stop')) cmd = 'stop';
+    else if (said.includes('come here') || said.includes('kemari') || said.includes('mendekat') || said.includes('sini') || said.includes('dekat')) cmd = 'comehere';
+    else if (said.includes('joget') || said.includes('tari') || said.includes('dance') || said.includes('nari')) cmd = 'dance';
+    if (!cmd) return false;
+    // Interim (belum final) cuma buat "stop" — biar langsung berhenti. Perintah lain nunggu final biar ga salah tangkap.
+    if (!isFinal && cmd !== 'stop') return false;
+    // Debounce: perintah yang sama jangan dieksekusi 2x dalam 1,5 detik
+    const now = Date.now();
+    if (cmd === lastCmd && now - lastCmdTime < 1500) return false;
+    lastCmd = cmd; lastCmdTime = now;
+    // Eksekusi
+    if (cmd === 'enterAr') enterAr();
+    else if (cmd === 'endAr') endAr();
+    else if (cmd === 'musikMati'){ if (!Music.muted){ Music.toggleMute(); } toast('Musik dimatikan 🔇'); }
+    else if (cmd === 'musikNyala'){ if (Music.muted){ Music.toggleMute(); } toast('Musik nyala 🎵'); }
+    else if (cmd === 'summon'){ const wasHidden = !activeFairies().length; summonAll(); if (wasHidden) speak('Hallo!'); }
+    else if (cmd === 'dismiss'){ const wasShown = activeFairies().length > 0; dismissFairy(); if (wasShown) speak('Dadah!'); }
+    else if (cmd === 'clap') playClap();
+    else if (cmd === 'sleep'){ speak('Goodbye!', { lang:'en-US', pitch:1.2, rate:0.95 }); playSleep(); }
+    else if (cmd === 'wake') wakeUp();
+    else if (cmd === 'loveyou'){ speak('Love you toooo!', { lang:'en-US', pitch:1.15, rate:0.9 }); toast('💕'); }
+    else if (cmd === 'stop'){ stopDance(); toast('Para peri diam 💤'); }
+    else if (cmd === 'comehere') comeHere();
+    else if (cmd === 'dance'){
       const named = DANCE_KEYWORDS.find(([kw])=>said.includes(kw));
       const danceName = named ? named[1] : (S.lastDance || 'Hip_Hop_Dance_4');
       speak('Musiiiiik!', { rate:0.75 });
       setTimeout(()=>playDance(danceName), 1200);
       toast('🎵 Musiiiiik!');
-    } else {
-      voiceStatus.textContent = '🎙️ "' + said + '" — coba "peri", "joget", atau "diam"';
+    }
+    return true;
+  }
+  rec.onresult = (ev)=>{
+    for (let i = ev.resultIndex; i < ev.results.length; i++){
+      const res = ev.results[i];
+      const said = res[0].transcript.trim().toLowerCase();
+      if (!said) continue;
+      voiceStatus.textContent = '🎙️ "' + said + '"' + (res.isFinal ? '' : ' …');
+      const handled = handleCommand(said, res.isFinal);
+      if (!handled && res.isFinal) voiceStatus.textContent = '🎙️ "' + said + '" — coba "peri", "joget", atau "diam"';
     }
   };
   rec.onerror = (ev)=>{
