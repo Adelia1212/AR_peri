@@ -106,14 +106,15 @@ import { clone as cloneSkinned } from './SkeletonUtils.js';
 
 // ---------- State ----------
 const FAIRY_COUNT = 5;
-// Model peri tingginya 0,5 m — diskala 3,4x biar setara manusia 170 cm
-const FAIRY_SCALE = 3.4;
-// Lantai di AR ('local'): HP dipegang ~1,3 m di atas lantai, jadi lantai ada di y ≈ -1,3
-const FLOOR_Y = -1.3;
+// Badan peri TETAP kecil 0,5 m (bukan 170 cm) — yang 170 cm itu ketinggian MUNCULNYA.
+// Di AR ('local'): HP dipegang ~1,4 m di atas lantai, jadi biar dia muncul setinggi
+// kepala orang (170 cm dari lantai), kakinya di y ≈ -0,2 (kepala di 0,3 ≈ 170 cm).
+const FAIRY_SCALE = 1;
+const APPEAR_Y = -0.2;
 const S = {
   started:false, fairies:[], lastDance:'Hip_Hop_Dance_4',
   arSupported:false, arSession:null, hitSource:null, hitSpace:null,
-  placed:false, reticle:null, camYaw:0.6, camPitch:0.32, camDist:4.2,
+  placed:false, reticle:null, camYaw:0.6, camPitch:0.32, camDist:2.6,
   drag:null, voice:null, listening:false,
   searchMode:false, foundCount:0, hereSpoken:false,
 };
@@ -428,7 +429,7 @@ function wakeUp(){
 const el = renderer.domElement;
 function updateCamera(){
   if (S.arSession) return;
-  const tx=0, ty=0.85, tz=0; // tengah badan peri 170 cm
+  const tx=0, ty=0.45, tz=0; // tengah badan peri kecil
   const cp = Math.cos(S.camPitch), sp = Math.sin(S.camPitch);
   camera.position.set(
     tx + S.camDist * cp * Math.sin(S.camYaw),
@@ -537,9 +538,9 @@ function placeFairiesForSearch(){
   S.fairies.forEach((f,i)=>{
     const ang = (i / S.fairies.length) * Math.PI * 2 + Math.random()*0.6;
     const dist = 2 + Math.random()*1.5; // 2–3,5 m
-    // Kaki di lantai (FLOOR_Y), badan setinggi manusia 170 cm — ga melayang lagi
-    f.group.position.set(Math.sin(ang)*dist, FLOOR_Y, -Math.cos(ang)*dist);
-    f.groundY = FLOOR_Y;
+    // Kaki di APPEAR_Y — dia muncul setinggi kepala orang (170 cm), bukan melayang di atas
+    f.group.position.set(Math.sin(ang)*dist, APPEAR_Y, -Math.cos(ang)*dist);
+    f.groundY = APPEAR_Y;
     f.group.visible = false;
     f.found = false; f.summoned = false;
     f.popT = 0;
@@ -779,7 +780,7 @@ renderer.setAnimationLoop((t, frame)=>{
       while (diff < -Math.PI) diff += Math.PI * 2;
       f.group.rotation.y += diff * Math.min(1, dt * 6);
     }
-    // Pop-in + goyangan halus (skala akhir = FAIRY_SCALE biar setinggi manusia 170 cm)
+    // Pop-in + goyangan halus (badan peri tetap kecil, skala 1)
     if (f.group.visible){
       if (f.popT < 1) f.popT = Math.min(1, f.popT + dt * 2.2);
       const ease = 1 - Math.pow(1 - f.popT, 3);
