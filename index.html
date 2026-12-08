@@ -585,7 +585,7 @@ function checkSearchFound(){
       S.foundCount++;
       ensureComfortableDistance(f); // kalau kelewat dekat, dia mundur halus
       playWaveFor(f);
-      speak('Hai! Kamu ketemu aku!');
+      speak('Hi! You found me!', { lang:'en-US', pitch:1.7, rate:1.1 });
       toast(`Ketemu! 🦋 (${S.foundCount}/${S.fairies.length} peri)`);
       if (S.foundCount >= S.fairies.length){
         S.searchMode = false;
