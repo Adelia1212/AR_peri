@@ -522,7 +522,7 @@ async function enterAr(){
     // Background harus transparan biar feed kamera keliatan (kalau solid, kamera ketutup)
     scene.background = null;
     ground.visible = false; ring.visible = false;
-    document.getElementById('hint').textContent = 'Arahkan ke lantai · Ketuk layar untuk menempatkan peri · Bilang "keluar AR" buat kembali';
+    document.getElementById('hint').textContent = 'Peri melayang di depanmu ✨ Bilang "hai peri" · "joget" · "come here" · "keluar AR" buat kembali';
     session.addEventListener('end', ()=>{
       S.arSession = null; S.hitSource = null;
       scene.background = new THREE.Color(0x1a0b2e);
@@ -530,19 +530,9 @@ async function enterAr(){
       document.getElementById('hint').textContent = 'Bilang: "hai peri" · "joget" · "i love you" · "come here" · "tepuk tangan" · "tidur" · "diam"';
       updateCamera();
     });
-    // Hit-test source: coba 'viewer' dulu, kalau HP ga dukung, pakai reference space renderer ('local')
-    // (beberapa HP ga dukung 'viewer' — kalau gagal, AR tetep jalan, cuma tanpa hit-test)
-    try {
-      const viewerSpace = await session.requestReferenceSpace('viewer');
-      S.hitSource = await session.requestHitTestSource({ space: viewerSpace });
-    } catch(e) {
-      console.warn('viewer space tidak didukung, pakai local:', e);
-      try {
-        const localSpace = renderer.xr.getReferenceSpace();
-        if (localSpace) S.hitSource = await session.requestHitTestSource({ space: localSpace });
-      } catch(e2) { console.warn('hit-test tidak tersedia:', e2); }
-    }
-    toast('AR aktif! Arahkan kamera ke lantai ✨');
+    // Peri ditaruh 1,5 m di depan kamera (dia peri, melayang — ga butuh hit-test/lantai)
+    if (S.fairy) { S.fairy.position.set(0, 0, -1.5); S.groundY = 0; }
+    toast('AR aktif! Bilang "hai peri" 🦋');
   } catch(err){
     console.error(err);
     toast('Gagal masuk AR: ' + (err && err.message ? err.message : err));
