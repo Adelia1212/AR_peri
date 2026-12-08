@@ -511,10 +511,13 @@ async function enterAr(){
     await renderer.xr.setSession(session);
     S.arSession = session;
     S.placed = false;
+    // Background harus transparan biar feed kamera keliatan (kalau solid, kamera ketutup)
+    scene.background = null;
     ground.visible = false; ring.visible = false;
     document.getElementById('hint').textContent = 'Arahkan ke lantai · Ketuk layar untuk menempatkan peri · Bilang "keluar AR" buat kembali';
     session.addEventListener('end', ()=>{
       S.arSession = null; S.hitSource = null;
+      scene.background = new THREE.Color(0x1a0b2e);
       ground.visible = true; ring.visible = true; reticle.visible = false;
       document.getElementById('hint').textContent = 'Bilang: "hai peri" · "joget" · "i love you" · "come here" · "tepuk tangan" · "tidur" · "diam"';
       updateCamera();
