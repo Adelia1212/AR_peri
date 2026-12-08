@@ -599,7 +599,7 @@ if (!SR){
     } else if (said.includes('musik nyala') || said.includes('nyalakan musik') || said.includes('musik on') || said.includes('musik hidup')){
       if (Music.muted){ Music.toggleMute(); }
       toast('Musik nyala 🎵');
-    } else if (said.includes('peri') || said.includes('fairy') || said.includes('hai')){
+    } else if (said.includes('peri') || said.includes('fairy') || said.includes('hai') || said.includes('halo') || said.includes('hallo')){
       const wasHidden = !S.summoned;
       summonFairy();
       if (wasHidden && S.summoned) speak('Hallo!');
