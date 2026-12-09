@@ -15,6 +15,16 @@ Open on your phone (WebXR AR capable):
 3. When your camera points at one, she appears with a pop-in, waves and says *"Hi! You found me!"*
 4. Talk to them — no buttons after START, just your voice.
 
+## Device requirements (penting!)
+
+**Full AR (fairies in your real room through the camera) needs:**
+- **Android phone + Chrome** + ARCore support (Google Play Services for AR). Most modern Android phones qualify; older phones or models not on Google's ARCore list can't do AR.
+- **iPhone:** WebXR AR is NOT supported on iOS (Safari/Chrome on iPhone can't do it). The page falls back to a 3D view (fairies in a circle, drag to orbit) — but voice commands don't work either, because iOS Safari has no speech recognition. Fairies will only idle.
+- **PC (Chrome):** 3D view + voice commands work, but no camera AR (a PC has no AR).
+- **Android without ARCore:** 3D view fallback, voice works.
+
+If AR isn't available on your device, the page automatically shows the 3D view instead of an error — the fairies are still there, just not in your room.
+
 ## How the fairies appear
 
 - **5 fairies, 1 meter tall**, scattered in all directions (2–3.5 m away).
